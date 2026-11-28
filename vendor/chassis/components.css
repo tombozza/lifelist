@@ -510,7 +510,7 @@ progress.ui-progress.bad { color: var(--danger); }
    Open with dialog.showModal(). A bottom sheet on phones, a centred box on wider screens. The
    magic sheet looks the same, so AI and non-AI pop-ups match. */
 .ui-sheet {
-  inline-size: min(560px, 100% - 32px); max-block-size: min(86vh, 760px);
+  inline-size: min(560px, 100% - 32px); max-block-size: min(86vh, 760px); max-block-size: min(86dvh, 760px);
   margin: auto; padding: 0; border: 0; border-radius: var(--r-xl);
   background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg);
   overflow: hidden; flex-direction: column;
@@ -521,9 +521,13 @@ progress.ui-progress.bad { color: var(--danger); }
 .ui-sheet > header > :is(h2, h3) { flex: 1 1 10em; margin: 0; font-size: var(--text-lg); font-weight: 700; }
 .ui-sheet > .body { padding: var(--sp-2) var(--sp-5) var(--sp-4); overflow-y: auto; display: grid; gap: var(--sp-3); }
 .ui-sheet > footer { padding: var(--sp-3) var(--sp-5) var(--sp-5); border-top: 1px solid var(--border); }
+/* On a phone the sheet is never taller than what you can see (--vvh, kept by theme.js) and sits on top of the keyboard
+   (--kb), so its title and close button can't be pushed off the top of an iPhone (28 Nov 2026). dvh is the fallback. */
 @media (max-width: 560px) {
-  .ui-sheet { inline-size: 100%; max-inline-size: 100%; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-block-size: 92vh; }
+  .ui-sheet { inline-size: 100%; max-inline-size: 100%; margin: auto 0 var(--kb, 0px); border-radius: var(--r-xl) var(--r-xl) 0 0; max-block-size: 92vh; max-block-size: calc(var(--vvh, 100dvh) * 0.92); }
   .ui-sheet > footer { padding-bottom: max(var(--sp-5), env(safe-area-inset-bottom)); }
+  /* no footer: the last part of the sheet keeps clear of the home bar too (Dad HQ's Save, 28 Nov 2026) */
+  .ui-sheet > :last-child:not(footer) { padding-bottom: max(var(--sp-4), calc(env(safe-area-inset-bottom) + var(--sp-2))); }
   .ui-sheet > footer .ui-btn { flex: 1; }
 }
 /* <dialog class="ui-sheet page">: a sheet with a lot in it (a full edit form) fills the whole
@@ -531,7 +535,7 @@ progress.ui-progress.bad { color: var(--danger); }
 /* .wide: a roomier sheet on a big screen (760px), for a table or a two-column form. */
 @media (min-width: 561px) { .ui-sheet.wide { inline-size: min(760px, 100% - 32px); } }
 @media (max-width: 560px) {
-  .ui-sheet.page { inline-size: 100%; block-size: 100dvh; max-block-size: 100dvh; margin: 0; border-radius: 0; box-shadow: none; }
+  .ui-sheet.page { inline-size: 100%; block-size: 100dvh; max-block-size: 100dvh; block-size: var(--vvh, 100dvh); max-block-size: var(--vvh, 100dvh); margin: 0; border-radius: 0; box-shadow: none; }
   .ui-sheet.page > header { padding-top: max(var(--sp-4), env(safe-area-inset-top)); }
 }
 

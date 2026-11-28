@@ -111,9 +111,9 @@ export async function openRestore({ title = 'Restore from a backup', read, plan,
   const draw = () => {
     const err = st.error ? `<p class="ui-note bad">${esc(st.error)}</p>` : '';
     if (st.step === 'pick') {
-      body.innerHTML = `<p>Pick a backup file this app made. You'll see what it would add before anything changes.</p>
-        <p class="ui-hint">It only adds things that aren't here now. Nothing here is changed or deleted, so an old backup can't undo newer work.</p>
-        ${err}<div class="ui-actions"><label class="ui-btn primary">${icon('upload')}Choose backup file<input type="file" accept="${esc(accept)}" hidden data-file></label></div>`;
+      // no explaining lines (RULES W2, found by the screen check's explore pass, 28 Nov 2026): the next step shows what
+      // it would add before anything changes, and the app's Help says that a restore only ever adds
+      body.innerHTML = `${err}<div class="ui-actions"><label class="ui-btn primary">${icon('upload')}Choose backup file<input type="file" accept="${esc(accept)}" hidden data-file></label></div>`;
     } else if (st.step === 'plan') {
       const n = total();
       body.innerHTML = n

@@ -111,3 +111,23 @@
     }
   });
 })();
+
+/* The height you can really see (28 Nov 2026, Tom: "everything is being cut off on my iPhone 17"). On an iPhone, vh is
+   the screen with Safari's bars hidden, and the keyboard covers the bottom of the page without shrinking it. A sheet
+   sized in vh then runs off the top: its title and close button are cut off, worst of all while typing. This keeps two
+   values on <html> for components.css: --vvh, the height you can see right now, and --kb, how much of the bottom the
+   keyboard covers. It lives here because theme.js is the one shared script every app loads. */
+(function () {
+  var vv = window.visualViewport, root = document.documentElement;
+  if (!vv) return;
+  var queued = false;
+  function set() {
+    queued = false;
+    root.style.setProperty('--vvh', Math.round(vv.height) + 'px');
+    root.style.setProperty('--kb', Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px');
+  }
+  function soon() { if (!queued) { queued = true; requestAnimationFrame(set); } }
+  vv.addEventListener('resize', soon);
+  vv.addEventListener('scroll', soon);
+  set();
+})();
