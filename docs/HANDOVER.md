@@ -40,7 +40,7 @@ Direct-upload Pages project, so a git push publishes nothing. `deploy.sh` pins T
 Cloudflare account, copies only `index.html app.js styles.css sw.js manifest.json _routes.json icons/
 vendor/ help/ functions/` plus `ai/schema.js ai/logic.js ai/updates.js` into a temp folder and deploys that. Not deployed: `CLAUDE.md`, `docs/`,
 `.claude/`, `scripts/`, `migrations/`, `.backups/`. A new top-level asset must be added to the
-`cp` lines or it won't ship. Bump `CACHE_NAME` in `sw.js` on every asset change (v110 on 27 Nov 2026). Schema changes: add a file to `migrations/d1/`, then
+`cp` lines or it won't ship. Bump `CACHE_NAME` in `sw.js` on every asset change (v112 on 29 Nov 2026). Schema changes: add a file to `migrations/d1/`, then
 `npx wrangler d1 migrations apply life-kanban-db --remote`.
 
 ## How it's built
@@ -119,6 +119,8 @@ nothing else.
 ## Decisions
 
 Newest first. Most have a longer explanation in `CLAUDE.md`.
+
+- 2026-11-29: **Usability test fixes** (hands-on test of the live app at 375 and 1000, Light and Dark; Tom: "Yes, fixes go live"). Quick add says where the task went in a toast ("Added to today", "Added to Review") instead of a note beside Add that squeezed the box to half width; the new task lands at the bottom of a long day, out of sight. Move to… says "Moved to Waiting" (the card leaves the column on screen). Words: "Add to Kanban" / "Remove from Kanban" are now "Add to board" / "Take off board" everywhere (the menu already said that); headings and buttons in sentence case (Edit task, Add theme, Add category, No theme, All priorities). One primary per screen: the sub-task Add and each tag group's Add are plain buttons. Settings rows show their state: themes, tag groups and tags, archived tasks, Recently deleted. A sync failure now says "Not synced since 21:51: can't reach the server. Changes stay on this device and sync once it's back" (was "sync error. Tap to retry", and the toast can't be tapped). A rebuilt theme's dashed border (Health had one, with no note explaining it) only shows beside its note; saving the theme clears it, and Dismiss now stamps the themes and tags so the clearing syncs. The clear × in a box hides once Add empties it (own `vendor/clearx.js`). Service worker v112. Left for the coordinator: the ⋯ menu runs off the bottom of a phone screen (shared `.ui-menu`).
 
 - 2026-11-27: **No built-in fallback secret, live 27 Nov 2026** (Tom's yes). The lock used to sign its cookie with a secret written in the code if `AUTH_SECRET` were ever unset; that fallback is gone. `AUTH_SECRET` is set live, so cookies and signed-in devices are unchanged. Without it, `sessionToken` returns null (a locked site stays locked) and `POST /api/auth` answers 503 with a clear message. Life Kanban and Golf Tracker keep the same gate code.
 - 2026-11-27: **Spacing on the scale, live 27 Nov 2026** (Tom's yes; he asked why he still finds spacing problems). Hand-typed margin, padding and gap values became `--sp-*` tokens with `_shared/qa/snap-spacing.mjs`: exact values unchanged, others to the nearest step (halfway goes up, 2 and 3 become 4), over 32px left alone, lines that still break another rule left as they were. Checked before deploying against the live data (`live-check.mjs --local`): no new layout problems. Offline copy version bumped where the app has one. After-deploy screen check passed.

@@ -145,7 +145,6 @@ let modalSize = 'xs';
 // The column "+ Add task" was clicked in, so a new task lands there rather
 // than in whichever backlog its theme would have chosen.
 let modalKanbanCol = null;
-let quickAddFlashTimer = null;
 let modalRecurType = 'daily';
 let modalRecurDow = new Set();
 let modalMonthlyMode = 'date';
@@ -770,8 +769,15 @@ function renderRecoveryNotice(container, kind) {
     dismiss.addEventListener('click', () => {
         // One dismissal clears the lot, so it can't reappear on the other tab
         state.settings.tagRecoveryNotice = false;
+        const hadTags = allTagCategories().some(c => c.recovered || (c.tags || []).some(t => t.recovered));
+        const hadThemes = state.themes.some(t => t.recovered);
         allTagCategories().forEach(c => { delete c.recovered; (c.tags || []).forEach(t => delete t.recovered); });
         state.themes.forEach(t => { delete t.recovered; });
+        // Dismissing is a real edit: stamp it, or the next pull (or another
+        // device's push) brings the marks straight back (Health kept its
+        // dashed border for weeks this way; 29 Nov 2026)
+        if (hadTags) state.tagsUpdatedAt = Date.now();
+        if (hadThemes) state.themesUpdatedAt = Date.now();
         saveState();
         renderAdmin();
     });
@@ -1002,6 +1008,20 @@ function isScheduled(t) { return t.status === 'scheduled'; }
 // ============ RENDERING ============
 
 // Nothing to capture into on the Admin screens
+// Settings rows show their state as the sub line (RULES I10): how many of each
+function renderSettingsCounts() {
+    const plural = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+    const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+    set('settings-themes-sub', plural(state.themes.length, 'theme'));
+    const cats = allTagCategories();
+    set('settings-tags-sub', plural(cats.length, 'group') + ' · ' + plural(cats.reduce((n, c) => n + (c.tags || []).length, 0), 'tag'));
+    const archived = new Set();
+    (state.archive || []).forEach(w => (w.tasks || []).forEach(t => archived.add(t.id)));
+    set('settings-archive-sub', plural(archived.size, 'task'));
+    const binned = binList(state, Date.now()).length;
+    set('settings-bin-sub', binned ? plural(binned, 'task') : 'Empty');
+}
+
 function syncQuickAddVisibility() {
     document.getElementById('quick-add').style.display = currentView === 'admin' ? 'none' : '';
     // + adds a task, which means nothing on Admin, and there it sat on top of
@@ -1466,7 +1486,7 @@ function renderParkedNotes() {
     order.forEach(tid => {
         if (!grouped[tid] || !grouped[tid].length) return;
         const theme = getTheme(tid);
-        groupLabel(container, theme ? theme.name : 'No Theme');
+        groupLabel(container, theme ? theme.name : 'No theme');
         const box = listBox(container);
         grouped[tid]
             .sort((a,b) => (a.title||'').localeCompare(b.title||''))
@@ -1815,7 +1835,7 @@ function renderListContent() {
         themeOrder.forEach(tid => {
             if (!grouped[tid] || !grouped[tid].length) return;
             const theme = getTheme(tid);
-            groupLabel(container, theme ? theme.name : 'No Theme');
+            groupLabel(container, theme ? theme.name : 'No theme');
             appendGroup(tid, grouped[tid]);
         });
     } else {
@@ -1968,7 +1988,7 @@ function createListItem(task, opts = {}) {
     const kanbanBtn = document.createElement('button');
     kanbanBtn.type = 'button';
     kanbanBtn.className = 'ui-btn quiet icon small list-item-to-kanban' + (task.kanbanColumn ? ' on-kanban' : '');
-    kanbanBtn.title = task.kanbanColumn ? 'Remove from Kanban' : 'Add to Kanban';
+    kanbanBtn.title = task.kanbanColumn ? 'Take off board' : 'Add to board';
     kanbanBtn.setAttribute('aria-label', kanbanBtn.title);
     if (task.kanbanColumn) {
         kanbanBtn.innerHTML = uiIcon('x');
@@ -2812,7 +2832,7 @@ function renderAdminThemes(container) {
     hdr.innerHTML = '<h3 class="ui-h2">Themes & Sub-themes</h3>';
     const addBtn = document.createElement('button');
     addBtn.className = 'ui-btn primary small';
-    addBtn.innerHTML = uiIcon('plus') + 'Add Theme';
+    addBtn.innerHTML = uiIcon('plus') + 'Add theme';
     addBtn.addEventListener('click', () => openThemeModal(null));
     hdr.appendChild(addBtn);
     container.appendChild(hdr);
@@ -2824,7 +2844,8 @@ function renderAdminThemes(container) {
         const row = document.createElement('div');
         row.className = 'ui-row theme-row';
         if (theme.hidden) row.classList.add('theme-row-hidden');
-        if (theme.recovered) row.classList.add('theme-row-recovered');
+        // The dashed mark only means something beside the note that explains it
+        if (theme.recovered && state.settings.tagRecoveryNotice) row.classList.add('theme-row-recovered');
         const swatch = document.createElement('div');
         swatch.className = 'theme-swatch';
         swatch.style.background = theme.color;
@@ -2862,7 +2883,7 @@ function renderAdminTags(container) {
     hdr.innerHTML = '<h3 class="ui-h2">Tags</h3>';
     const addBtn = document.createElement('button');
     addBtn.className = 'ui-btn primary small';
-    addBtn.innerHTML = uiIcon('plus') + 'Add Category';
+    addBtn.innerHTML = uiIcon('plus') + 'Add category';
     addBtn.addEventListener('click', () => openTagCatModal(null));
     hdr.appendChild(addBtn);
     container.appendChild(hdr);
@@ -2927,7 +2948,7 @@ function renderAdminTags(container) {
         const input = document.createElement('input');
         input.type = 'text';
         input.className = 'ui-input';
-        input.setAttribute('aria-label', 'Add tag');
+        input.setAttribute('aria-label', 'Add a tag to ' + cat.name);
         input.dataset.tagAddFor = cat.id;
         // Adding redraws the whole page, so the box typed into is gone: put the
         // cursor in its replacement and hold the scroll, so Enter, name, Enter…
@@ -2945,7 +2966,7 @@ function renderAdminTags(container) {
         input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
         add.appendChild(input);
         const addTagBtn = document.createElement('button');
-        addTagBtn.className = 'ui-btn primary';
+        addTagBtn.className = 'ui-btn';   // one primary per screen: Add category
         addTagBtn.textContent = 'Add';
         addTagBtn.addEventListener('click', go);
         add.appendChild(addTagBtn);
@@ -3109,7 +3130,7 @@ let editingTagCatId = null;
 function openTagCatModal(catId) {
     editingTagCatId = catId;
     const cat = catId ? getTagCategory(catId) : null;
-    document.getElementById('tagcat-title').textContent = cat ? 'Edit Category' : 'Add Category';
+    document.getElementById('tagcat-title').textContent = cat ? 'Edit category' : 'Add category';
     document.getElementById('tagcat-delete').style.display = cat ? '' : 'none';
     document.getElementById('tagcat-name').value = cat ? cat.name : '';
     const color = cat ? cat.color : '#5856D6';
@@ -3522,11 +3543,12 @@ function openRecentlyDeleted() {
     if (!window.lkOpenBin) { showToast("Couldn't open Recently deleted. Reload the app and try again.", { bad: true }); return; }
     window.lkOpenBin({
         load: async () => binList(state, Date.now()).map(({ id, kind, label, deleted_at }) => ({ id, kind, label, deleted_at })),
-        restore: async e => (restoreFromBin(e.id) ? { ok: true } : { error: 'That task is already back.' }),
+        restore: async e => { const ok = restoreFromBin(e.id); renderSettingsCounts(); return ok ? { ok: true } : { error: 'That task is already back.' }; },
         forget: async e => {
             if (!binForget(state, e.id, Date.now())) return { error: 'That task has gone already.' };
             undoing = true;
             try { saveState(); } finally { undoing = false; }
+            renderSettingsCounts();
             return { ok: true };
         },
         kinds: { task: 'Task' },
@@ -4213,7 +4235,7 @@ function checkAutoKanban() {
 function openTaskModal(taskId, defaultKanbanCol) {
     editingTaskId = taskId;
     const modal = document.getElementById('task-modal');
-    document.getElementById('task-modal-title').textContent = taskId ? 'Edit Task' : 'New Task';
+    document.getElementById('task-modal-title').textContent = taskId ? 'Edit task' : 'New task';
     document.getElementById('task-modal-delete').style.display = taskId ? '' : 'none';
 
     // Multi-add is only available for brand-new tasks; always reset to single
@@ -5063,7 +5085,7 @@ function openThemeModal(themeId, opts) {
     editingThemeId = themeId;
     themeModalFromTask = !!(opts && opts.fromTask);
     const modal = document.getElementById('theme-edit-modal');
-    document.getElementById('theme-edit-title').textContent = themeId ? 'Edit Theme' : 'Add Theme';
+    document.getElementById('theme-edit-title').textContent = themeId ? 'Edit theme' : 'Add theme';
     document.getElementById('theme-edit-delete').style.display = themeId ? '' : 'none';
     if (themeId) {
         const theme = getTheme(themeId);
@@ -5108,7 +5130,7 @@ function saveThemeModal() {
     let savedId = editingThemeId;
     if (editingThemeId) {
         const theme = getTheme(editingThemeId);
-        if (theme) { theme.name = name; theme.color = color; theme.subThemes = subThemes; theme.hidden = hidden; theme.hideWeekend = hideWeekend; theme.focus = modalThemeFocus; }
+        if (theme) { theme.name = name; theme.color = color; theme.subThemes = subThemes; theme.hidden = hidden; theme.hideWeekend = hideWeekend; theme.focus = modalThemeFocus; delete theme.recovered; }   // saved by hand, so a rebuilt theme no longer needs its dashed mark
     } else {
         savedId = name.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'') + '-' + genId().slice(0,4);
         state.themes.push({ id: savedId, name, color, subThemes, hidden, hideWeekend, focus: modalThemeFocus });
@@ -5253,6 +5275,8 @@ function openMoveToModal(taskId) {
         btn.addEventListener('click', () => {
             moveToColumn(taskId, col.id);
             modal.close();
+            // On a phone the card leaves the column on screen, so say where it went
+            showToast('Moved to ' + col.name);
         });
         list.appendChild(btn);
     });
@@ -5389,10 +5413,10 @@ function init() {
         }
         input.value = '';
         render();
-        const flash = document.getElementById('quick-add-flash');
-        flash.textContent = target === undefined ? 'Added to Review' : 'Added';
-        clearTimeout(quickAddFlashTimer);
-        quickAddFlashTimer = setTimeout(() => { flash.textContent = ''; }, 2200);
+        // A toast, not a note beside the button: the note squeezed the box to half
+        // its width, and the new task is usually out of sight (bottom of the day,
+        // or in Review), so say where it went (29 Nov 2026)
+        showToast(target === undefined ? 'Added to Review' : 'Added to ' + longDay(target));
         input.focus();
     };
     document.getElementById('quick-add-btn').addEventListener('click', doQuickAdd);
@@ -5418,7 +5442,7 @@ function init() {
         const multi = e.target.checked;
         const single = document.getElementById('task-title');
         const area = document.getElementById('task-title-multi');
-        document.getElementById('task-modal-title').textContent = multi ? 'New Tasks' : 'New Task';
+        document.getElementById('task-modal-title').textContent = multi ? 'New tasks' : 'New task';
         single.style.display = multi ? 'none' : '';
         area.style.display = multi ? '' : 'none';
         if (multi) { if (single.value.trim()) area.value = single.value.trim() + '\n'; area.focus(); }
@@ -5575,6 +5599,7 @@ function init() {
         document.getElementById('settings-reminder').checked = !!state.settings.reminderEnabled;
         document.getElementById('settings-reminder-time').value = state.settings.reminderTime || '09:00';
         document.getElementById('reminder-time-row').style.display = state.settings.reminderEnabled ? '' : 'none';
+        renderSettingsCounts();
         openSheet('settings-modal');
     });
     document.getElementById('settings-close').addEventListener('click', () => closeSheet('settings-modal'));
@@ -6233,7 +6258,7 @@ function syncState() {
     if (syncStatus.pushError === TOO_FULL) return { kind: 'bad', text: 'Too full to sync', tip: 'Too full to sync: changes stay on this device. Trim the archive in Settings › Archive.' };
     if (syncStatus.pushError || syncStatus.pullError) {
         const offline = navigator.onLine === false;
-        return { kind: 'bad', text: offline ? 'Offline' : 'Sync failed', tip: since + (offline ? ' · offline' : ' · sync error') + '. Tap to retry.', detail: syncStatus.pushError || syncStatus.pullError };
+        return { kind: 'bad', text: offline ? 'Offline' : 'Sync failed', tip: since + (offline ? ': offline' : ': can’t reach the server') + '. Changes stay on this device and sync once it’s back.', detail: syncStatus.pushError || syncStatus.pullError };
     }
     if (!syncStatus.lastOkAt) return { kind: '', text: 'Syncing…', tip: 'Connecting to sync' };
     if (Date.now() - Math.max(syncStatus.lastOkAt, syncStatus.visibleSince) > SYNC_STALE_MS) return { kind: 'warn', text: since, tip: since + '. Tap to sync now.' };
@@ -6255,7 +6280,7 @@ function renderSyncStatus() {
     badge.className = 'ui-badge' + (st.kind ? ' ' + st.kind : '');
     if (dotOnly) badge.innerHTML = uiIcon('circle', { cls: 'sm' }); else badge.textContent = st.text;
     btn.title = st.tip + (st.detail ? ' (' + st.detail + ')' : '');
-    btn.setAttribute('aria-label', (st.kind === 'good' ? 'Synced' : st.text) + '. ' + st.tip);
+    btn.setAttribute('aria-label', st.kind === 'good' ? st.tip : st.text + '. ' + st.tip);
 }
 
 async function syncNow() {

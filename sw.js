@@ -1,4 +1,4 @@
-const CACHE_NAME = 'life-kanban-v111';
+const CACHE_NAME = 'life-kanban-v112';
 const ASSETS = [
     './',
     './index.html',

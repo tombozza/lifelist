@@ -198,7 +198,7 @@
       words: 'add to kanban board take off list themed list off board',
       where: 'A task’s ⋯ menu', go: LISTS,
       steps: [
-        'In Lists, tap the task’s ⋯ › Add to Kanban. It goes into the Backlog.',
+        'In Lists, tap the task’s ⋯ › Add to board. It goes into the Backlog.',
         'To take a card off, tap its ⋯ › Take off board. It goes back to Lists.',
       ],
       done: 'The board only holds what you’re actually working through.',

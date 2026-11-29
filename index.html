@@ -44,7 +44,6 @@
     <div class="quick-add" id="quick-add">
         <input type="text" id="quick-add-input" class="ui-input" aria-label="Quick add">
         <button class="ui-btn primary" id="quick-add-btn">Add</button>
-        <span class="ui-hint quick-add-flash" id="quick-add-flash"></span>
     </div>
 
     <!-- ============ TODAY VIEW ============ -->
@@ -76,11 +75,11 @@
                 </button>
                 <div id="filter-controls" class="filter-controls">
                 <select id="list-filter-priority" class="ui-input filter-select" aria-label="Priority">
-                    <option value="">All Priorities</option>
+                    <option value="">All priorities</option>
                     <!-- the rest come from PRIORITY_LEVELS -->
                 </select>
                 <select id="list-filter-size" class="ui-input filter-select" aria-label="Size">
-                    <option value="">All Sizes</option>
+                    <option value="">All sizes</option>
                     <option value="xs">XS</option>
                     <option value="s">S</option>
                     <option value="m">M</option>
@@ -117,8 +116,8 @@
 
         <div class="ui-note bulk-action-bar" id="bulk-action-bar" style="display:none;">
             <span id="bulk-count" class="bulk-count">0 selected</span>
-            <button class="ui-btn small primary" id="bulk-to-kanban">Add to Kanban</button>
-            <button class="ui-btn small" id="bulk-from-kanban">Remove from Kanban</button>
+            <button class="ui-btn small primary" id="bulk-to-kanban">Add to board</button>
+            <button class="ui-btn small" id="bulk-from-kanban">Take off board</button>
             <button class="ui-btn small" id="bulk-snooze">Snooze</button>
             <button class="ui-btn small" id="bulk-to-notes">To Notes</button>
             <button class="ui-btn small quiet" id="bulk-cancel">Cancel</button>
@@ -183,7 +182,7 @@
 <!-- ============ TASK MODAL ============ -->
 <dialog id="task-modal" class="ui-sheet page task-sheet" aria-labelledby="task-modal-title">
     <header>
-        <h2 id="task-modal-title">New Task</h2>
+        <h2 id="task-modal-title">New task</h2>
         <button class="ui-btn quiet icon small" id="task-modal-close" aria-label="Close"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#x"/></svg></button>
     </header>
     <div class="body">
@@ -361,7 +360,7 @@
                 <div id="subtask-list" class="subtask-list"></div>
                 <div class="subtask-add">
                     <input type="text" id="subtask-new-name" class="ui-input" aria-label="New step">
-                    <button type="button" class="ui-btn primary" id="subtask-add-btn">Add</button>
+                    <button type="button" class="ui-btn" id="subtask-add-btn">Add</button>
                 </div>
             </div>
         </div>
@@ -401,7 +400,7 @@
 <!-- ============ THEME EDITOR MODAL ============ -->
 <dialog id="theme-edit-modal" class="ui-sheet" aria-labelledby="theme-edit-title">
     <header>
-        <h2 id="theme-edit-title">Add Theme</h2>
+        <h2 id="theme-edit-title">Add theme</h2>
         <button class="ui-btn quiet icon small" id="theme-edit-close" aria-label="Close"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#x"/></svg></button>
     </header>
     <div class="body">
@@ -444,7 +443,7 @@
 <!-- ============ TAG CATEGORY MODAL ============ -->
 <dialog id="tagcat-modal" class="ui-sheet" aria-labelledby="tagcat-title">
     <header>
-        <h2 id="tagcat-title">Add Category</h2>
+        <h2 id="tagcat-title">Add category</h2>
         <button class="ui-btn quiet icon small" id="tagcat-close" aria-label="Close"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#x"/></svg></button>
     </header>
     <div class="body">
@@ -480,7 +479,7 @@
     <button type="button" data-action="spotlight" class="ctx-spotlight"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#star"/></svg>Spotlight</button>
     <button type="button" data-action="unspotlight" class="ctx-spotlight" hidden><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#star"/></svg>Remove spotlight</button>
     <button type="button" data-action="plan-today">Do today</button>
-    <button type="button" data-action="to-kanban">Add to Kanban</button>
+    <button type="button" data-action="to-kanban">Add to board</button>
     <button type="button" data-action="move-to" hidden>Move to…</button>
     <button type="button" data-action="from-kanban" hidden>Take off board</button>
     <button type="button" data-action="to-list" hidden>Move to themed list</button>
@@ -511,9 +510,9 @@
         <section class="ui-stack">
             <h2 class="ui-label">Your board</h2>
             <div class="ui-card"><ul class="ui-list">
-                <li><button type="button" class="ui-row" data-admin-open="themes"><span class="lead"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#palette"/></svg></span><span class="main"><span>Themes</span></span></button></li>
-                <li><button type="button" class="ui-row" data-admin-open="tags"><span class="lead"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#tag"/></svg></span><span class="main"><span>Tags</span></span></button></li>
-                <li><button type="button" class="ui-row" data-admin-open="archive"><span class="lead"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#archive"/></svg></span><span class="main"><span>Archive</span></span></button></li>
+                <li><button type="button" class="ui-row" data-admin-open="themes"><span class="lead"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#palette"/></svg></span><span class="main"><span>Themes</span><span class="sub" id="settings-themes-sub" data-state></span></span></button></li>
+                <li><button type="button" class="ui-row" data-admin-open="tags"><span class="lead"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#tag"/></svg></span><span class="main"><span>Tags</span><span class="sub" id="settings-tags-sub" data-state></span></span></button></li>
+                <li><button type="button" class="ui-row" data-admin-open="archive"><span class="lead"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#archive"/></svg></span><span class="main"><span>Archive</span><span class="sub" id="settings-archive-sub" data-state></span></span></button></li>
                 <li><label class="ui-row"><span class="lead"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#eye"/></svg></span><span class="main"><span>Show hidden themes</span></span><input type="checkbox" role="switch" id="settings-show-hidden"></label></li>
                 <li><label class="ui-row"><span class="lead"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#alarm"/></svg></span><span class="main"><span>Daily list review reminder</span></span><input type="checkbox" role="switch" id="settings-reminder"></label></li>
                 <li id="reminder-time-row" style="display:none;"><label class="ui-row"><span class="lead"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#clock"/></svg></span><span class="main"><span>Remind from</span></span><input type="time" id="settings-reminder-time" class="ui-input settings-time" value="09:00"></label></li>
@@ -554,7 +553,7 @@
         <section class="ui-stack">
             <h2 class="ui-label">Your data</h2>
             <div class="ui-card"><ul class="ui-list">
-                <li><button type="button" class="ui-row" id="settings-bin"><span class="lead"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#trash"/></svg></span><span class="main"><span>Recently deleted</span></span></button></li>
+                <li><button type="button" class="ui-row" id="settings-bin"><span class="lead"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#trash"/></svg></span><span class="main"><span>Recently deleted</span><span class="sub" id="settings-bin-sub" data-state></span></span></button></li>
                 <li><button type="button" class="ui-row" data-admin-open="data"><span class="lead"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#database"/></svg></span><span class="main"><span>Data</span></span></button></li>
             </ul></div>
         </section>

@@ -35,6 +35,8 @@
     x.setAttribute('aria-label', 'Clear'); x.textContent = '×'; box.appendChild(x);
     var sync = function () { box.classList.toggle('has-text', !!el.value); };
     sync(); el.addEventListener('input', sync); el.addEventListener('change', sync);
+    // a page that empties the box in code (quick add after Enter or Add) fires no input event: catch up on keyup, focus and blur too
+    el.addEventListener('keyup', sync); el.addEventListener('focus', sync); el.addEventListener('blur', sync);
     x.addEventListener('pointerdown', function (e) { e.preventDefault(); });
     x.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();

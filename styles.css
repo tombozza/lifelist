@@ -48,7 +48,6 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
 /* ---- Quick add ---- */
 .quick-add { display:flex; align-items:center; gap: var(--sp-2); margin-bottom: var(--sp-4); }
 .quick-add > .ui-input, .quick-add > .clearx-wrap { flex:1; min-width:0; }
-.quick-add-flash { color: var(--success); white-space:nowrap; }
 .quick-add.quick-add-narrow { max-width:640px; margin-left:auto; margin-right:auto; }
 
 /* ---- Lists toolbar ---- */
