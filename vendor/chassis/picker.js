@@ -440,6 +440,18 @@
     if (parent && !parent.matches('.ui-field, label') && sel.offsetWidth) { btn.style.inlineSize = sel.offsetWidth + 'px'; btn.style.maxInlineSize = '100%'; if (cs.flex && cs.flex !== '0 1 auto') btn.style.flex = cs.flex; }
     sel.after(btn);
     sel.dataset.uiPicked = ''; sel.style.display = 'none';
+    // A hidden required select would block its form's Save with no message (Holiday Tracker, 30 Nov 2026): the form
+    // asks for the choice itself and opens the picker.
+    if (sel.required) {
+      sel.required = false; sel.dataset.uiRequired = '';
+      if (sel.form) sel.form.addEventListener('submit', (e) => {
+        if (!sel.isConnected || sel.disabled || dv.get.call(sel) !== '') return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        btn.setAttribute('aria-invalid', 'true');
+        if (window.uiToast) window.uiToast(`Pick ${(nameOf(sel) || 'one').toLowerCase()} first`, { bad: true });
+        btn.click();
+      }, true);
+    }
     const paint = () => {
       const opt = sel.options[sel.selectedIndex];
       const t = opt ? opt.textContent.trim() : '';
@@ -465,7 +477,7 @@
       }
       const r = await uiPick({ title: o.title || sel.dataset.pickTitle || nameOf(sel) || 'Choose', label: 'Search', items, extras, current: dv.get.call(sel) });
       if (!r || String(r.id) === dv.get.call(sel)) return;
-      dv.set.call(sel, String(r.id)); paint();
+      dv.set.call(sel, String(r.id)); btn.removeAttribute('aria-invalid'); paint();
       sel.dispatchEvent(new Event('input', { bubbles: true }));
       sel.dispatchEvent(new Event('change', { bubbles: true }));
     });

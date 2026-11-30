@@ -339,7 +339,8 @@
     for (const [inp, row] of dateRows) { if (!inp.isConnected) { row.remove(); dateRows.delete(inp); } else if (row.nextElementSibling !== inp) inp.before(row); else row.hidden = inp.hidden || inp.disabled || inp.readOnly; }
     if (!root || !root.querySelectorAll) return;
     for (const inp of root.querySelectorAll('input[type="date"]:not([data-nochips])')) {
-      if (dateRows.has(inp) || inp.closest('[data-nochips]')) continue;
+      // a date box hidden inside a button (a "Pick day" that opens the phone's own calendar) gets none
+      if (dateRows.has(inp) || inp.closest('[data-nochips], .ui-btn, button, [role=button]') || inp.hidden) continue;
       const p = inp.parentElement; if (!p) continue;
       const fits = p.matches('.ui-field, label') || !/flex|grid/.test(g.getComputedStyle(p).display) || g.getComputedStyle(p).flexDirection === 'column';
       if (fits) uiDateChips(inp);
