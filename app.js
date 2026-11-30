@@ -2616,6 +2616,7 @@ function todoRow(task, where, list) {
         date.type = 'date';
         date.min = today;
         date.setAttribute('aria-label', 'Pick a day');
+        date.dataset.nochips = '';   // it's hidden under the Pick day pill: no quick-date chips (Today/Tomorrow are its neighbours)
         date.addEventListener('click', e => { e.stopPropagation(); try { date.showPicker(); } catch (err) {} });
         date.addEventListener('change', () => { if (date.value) planFor(task.id, date.value); });
         pick.appendChild(date);
