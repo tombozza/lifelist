@@ -326,6 +326,10 @@
       paint();
     });
     inp.addEventListener('input', paint); inp.addEventListener('change', paint);
+    // A label wrapping the box would otherwise label the first chip (a button comes first) and press Today when its
+    // name is tapped: tie it to the box itself (Bozza HQ's Add an event, 30 Nov 2026).
+    const wrapLabel = inp.closest('label');
+    if (wrapLabel && !wrapLabel.htmlFor) { if (!inp.id) inp.id = 'ui-date-' + ++seq; wrapLabel.htmlFor = inp.id; }
     inp.before(row);
     paint();
     dateRows.set(inp, row);
