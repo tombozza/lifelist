@@ -1236,7 +1236,7 @@ function renderStaleBanner() {
     const actions = document.createElement('div');
     actions.className = 'ui-actions';
     const review = document.createElement('button');
-    review.className = 'ui-btn small primary';
+    review.className = 'ui-btn small';   // one filled button per screen: Add is the one (RULES K2)
     review.textContent = 'Review';
     review.addEventListener('click', () => {
         // Clear anything that could hide stale items, then filter to 30+ days
