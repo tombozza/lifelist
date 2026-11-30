@@ -33,6 +33,9 @@
      uiDownload('house-book-backup-2026-11-21.json', data)   // an object becomes pretty JSON
      const keep = uiKeepScroll(); … keep.restore()           // Back to a list puts it where it was (hash routers)
      uiCloseOnRoute(dialog)                                  // this sheet closes if the page's hash changes
+     uiDateChips(input)                                      // Today, Tomorrow, Next week above a date box (automatic)
+     const guard = uiGuardClose(dialog)                      // closing it with changes asks Keep editing / Throw away
+     const f = uiFilters(button, { groups, value, onChange }) // one Filters button, chips in a sheet, Clear filters
 */
 (function (g) {
   'use strict';
@@ -283,5 +286,176 @@
     if (doc.body) begin(); else doc.addEventListener('DOMContentLoaded', begin);
   }
 
-  Object.assign(g, { uiToast, uiAsk, uiConfirm, uiBusy, uiCopy, uiShare, uiDownload, uiKeepScroll, uiCloseOnRoute });
+  // ── Quick dates ──────────────────────────────────────────────────────────────
+  // Every date box gets Today, Tomorrow and Next week above it (Tom, 30 Nov 2026: "Should date boxes get quick choices
+  // like Today and Tomorrow?" Yes; RULES C4). Automatic for every <input type="date">: a box whose max is today or
+  // earlier, or data-chips="past", gets Today and Yesterday instead. data-nochips leaves one alone. A box sitting in
+  // a row with other things (a toolbar) is skipped, since chips there would crush the row; the live check lists those.
+  // Chips outside the box's min and max don't show. The chip for the box's date is shown pressed.
+  const isoDay = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const plus = (n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
+  const nextMonday = () => { const d = plus(0); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return d; };
+  const inputSet = Object.getOwnPropertyDescriptor(g.HTMLInputElement.prototype, 'value').set;   // React tracks the native setter
+  const dateRows = new Map();   // input → its chip row
+  function uiDateChips(inp, o) {
+    if (!inp || dateRows.has(inp)) return dateRows.get(inp);
+    o = o || {};
+    const today = isoDay(plus(0));
+    const past = (o.past != null ? o.past : inp.dataset.chips === 'past') || (inp.max && inp.max <= today);
+    const choices = past ? [['Today', plus(0)], ['Yesterday', plus(-1)]] : [['Today', plus(0)], ['Tomorrow', plus(1)], ['Next week', nextMonday()]];
+    const row = doc.createElement('div');
+    row.className = 'ui-chips ui-datechips';
+    row.setAttribute('role', 'group');
+    const name = (inp.labels && inp.labels[0] && inp.labels[0].textContent.trim()) || inp.getAttribute('aria-label') || 'Date';
+    row.setAttribute('aria-label', 'Quick dates for ' + name);
+    row.innerHTML = choices.map(([l, d]) => `<button type="button" class="ui-chip small" data-day="${isoDay(d)}" aria-pressed="false">${l}</button>`).join('');
+    const paint = () => {
+      row.hidden = inp.hidden || inp.disabled || inp.readOnly;
+      for (const b of row.children) {
+        const d = b.dataset.day;
+        b.hidden = (inp.min && d < inp.min) || (inp.max && d > inp.max);
+        b.setAttribute('aria-pressed', String(inp.value === d));
+      }
+    };
+    row.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-day]'); if (!b) return;
+      e.preventDefault();
+      inputSet.call(inp, b.dataset.day);
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+      paint();
+    });
+    inp.addEventListener('input', paint); inp.addEventListener('change', paint);
+    inp.before(row);
+    paint();
+    dateRows.set(inp, row);
+    return row;
+  }
+  function scanDates(root) {
+    for (const [inp, row] of dateRows) { if (!inp.isConnected) { row.remove(); dateRows.delete(inp); } else if (row.nextElementSibling !== inp) inp.before(row); else row.hidden = inp.hidden || inp.disabled || inp.readOnly; }
+    if (!root || !root.querySelectorAll) return;
+    for (const inp of root.querySelectorAll('input[type="date"]:not([data-nochips])')) {
+      if (dateRows.has(inp) || inp.closest('[data-nochips]')) continue;
+      const p = inp.parentElement; if (!p) continue;
+      const fits = p.matches('.ui-field, label') || !/flex|grid/.test(g.getComputedStyle(p).display) || g.getComputedStyle(p).flexDirection === 'column';
+      if (fits) uiDateChips(inp);
+    }
+  }
+
+  // ── Closing a changed form asks first ────────────────────────────────────────
+  // Tom, 30 Nov 2026: "Should closing a changed form always ask 'Keep editing or throw away changes'?" Yes (RULES I6).
+  // uiGuardClose(dialog) once, or give the <dialog> data-guard and it's automatic. Each time the sheet opens it notes
+  // what its boxes hold; closing it with ✕, Esc, the backdrop or a Cancel button after a change asks Keep editing /
+  // Throw away changes. Save closes it as usual (the app's own close isn't stopped). Options: root (the form, if not the
+  // whole sheet), changed() (the app's own test), close() (for a sheet that isn't a <dialog>).
+  const CLOSERS = '[data-close], [data-x], [data-cancel], [aria-label="Close"], [aria-label="Cancel"]';
+  const guards = new WeakMap();
+  function uiGuardClose(d, o) {
+    if (!d) return null;
+    if (guards.has(d)) return guards.get(d);
+    o = o || {};
+    const root = o.root || d;
+    const read = () => JSON.stringify([...root.querySelectorAll('input, select, textarea')]
+      .filter((el) => !/^(file|search|button|submit)$/.test(el.type) && !el.closest('[data-noguard], .ui-datechips'))
+      .map((el) => (el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value)));
+    let base = read(), off = false;
+    const changed = () => !off && (o.changed ? !!o.changed() : read() !== base);
+    const ask = async () => {
+      if (!changed()) return true;
+      const v = await uiAsk({ title: o.title || 'Throw away your changes?', buttons: [
+        { label: 'Keep editing', value: null }, { label: 'Throw away changes', value: 'drop', danger: true }] });
+      return v === 'drop';
+    };
+    const shut = async () => { if (!(await ask())) return; off = true; if (o.close) o.close(); else if (d.close) d.close(); };
+    d.addEventListener('cancel', (e) => { if (!changed()) return; e.preventDefault(); shut(); });
+    d.addEventListener('click', (e) => {
+      const closer = e.target === d || (e.target.closest && e.target.closest(CLOSERS)) ||
+        (e.target.closest && (() => { const b = e.target.closest('button'); return b && /^(cancel)$/i.test(b.textContent.trim()) ? b : null; })());
+      if (!closer || !changed()) return;
+      e.preventDefault(); e.stopPropagation(); shut();
+    }, true);
+    // A sheet used again for the next thing notes its boxes afresh each time it opens.
+    if (g.MutationObserver && d.tagName === 'DIALOG') new MutationObserver(() => {
+      if (d.open) { off = false; g.setTimeout(() => g.requestAnimationFrame(() => { base = read(); }), 0); }
+    }).observe(d, { attributes: true, attributeFilter: ['open'] });
+    const guard = { changed, ask, reset() { base = read(); off = false; }, done() { off = true; } };
+    guards.set(d, guard);
+    return guard;
+  }
+
+  // ── Filters: one button, chips in a sheet ─────────────────────────────────────
+  // Tom, 30 Nov 2026: "Should filters be chips behind one Filters button, instead of drop-downs?" Yes (RULES I6).
+  //   const f = uiFilters(button, {
+  //     groups: [{ key: 'genre', label: 'Genre', options: [{ value: 'rock', label: 'Rock' }], multi: false }],
+  //     value: { genre: 'rock' },                   // a multi group takes an array
+  //     onChange: (value) => draw(value),           // every tap, so the list behind updates as you pick
+  //   });
+  //   f.value, f.set(value), f.open(), f.clear()
+  // The button reads "Filters" with the number set. groups may be a function, for options that change with the data.
+  // A single-choice group: tap the chosen chip again to drop it. The sheet ends with Clear filters and Done.
+  function uiFilters(btn, o) {
+    o = o || {};
+    let value = {};
+    const groups = () => (typeof o.groups === 'function' ? o.groups() : o.groups) || [];
+    const copy = (v) => JSON.parse(JSON.stringify(v || {}));
+    const n = () => Object.values(value).reduce((t, v) => t + (Array.isArray(v) ? v.length : v != null && v !== '' ? 1 : 0), 0);
+    const paint = () => {
+      if (!btn) return;
+      const c = n();
+      btn.innerHTML = `${icon('filter')}<span>Filters</span>${c ? `<span class="ui-badge">${c}</span>` : ''}`;
+      btn.setAttribute('aria-label', c ? `Filters, ${c} on` : 'Filters');
+      btn.setAttribute('aria-haspopup', 'dialog');
+    };
+    const set = (v, quiet) => { value = copy(v); paint(); if (!quiet && o.onChange) o.onChange(copy(value)); };
+    const on = (gr, v) => { const cur = value[gr.key]; return gr.multi ? (cur || []).map(String).includes(String(v)) : cur != null && String(cur) === String(v); };
+    function open() {
+      const id = 'ui-filters-' + ++seq;
+      const d = doc.createElement('dialog');
+      d.className = 'ui-sheet ui-filters';
+      d.setAttribute('aria-labelledby', id + '-t');
+      const draw = () => {
+        d.querySelector('.body').innerHTML = `<div class="ui-stack">${groups().map((gr, gi) => `<div class="ui-stack" role="group" aria-labelledby="${id}-g${gi}">
+          <span class="ui-label" id="${id}-g${gi}">${esc(gr.label)}</span>
+          <div class="ui-chips">${gr.options.map((op, oi) => `<button type="button" class="ui-chip" data-g="${gi}" data-o="${oi}" aria-pressed="${on(gr, op.value)}">${esc(op.label)}</button>`).join('')}</div></div>`).join('')}</div>`;
+        d.querySelector('[data-clear]').disabled = !n();
+      };
+      d.innerHTML = `<header><h2 id="${id}-t">Filters</h2>
+          <button class="ui-btn quiet icon small" type="button" data-x aria-label="Close">${icon('x') || '×'}</button></header>
+        <div class="body"></div>
+        <footer class="ui-actions end"><button type="button" class="ui-btn quiet" data-clear>Clear filters</button>
+          <button type="button" class="ui-btn primary" data-done>Done</button></footer>`;
+      const finish = () => { if (d.open) d.close(); d.remove(); if (btn && btn.isConnected) btn.focus({ preventScroll: true }); };
+      d.addEventListener('cancel', (e) => { e.preventDefault(); finish(); });
+      d.addEventListener('click', (e) => {
+        if (e.target === d || e.target.closest('[data-x], [data-done]')) return finish();
+        if (e.target.closest('[data-clear]')) { set({}); return draw(); }
+        const c = e.target.closest('[data-g]'); if (!c) return;
+        const gr = groups()[+c.dataset.g], op = gr.options[+c.dataset.o];
+        const next = copy(value);
+        if (gr.multi) { const l = (next[gr.key] || []).filter((x) => String(x) !== String(op.value)); if (!on(gr, op.value)) l.push(op.value); if (l.length) next[gr.key] = l; else delete next[gr.key]; }
+        else if (on(gr, op.value)) delete next[gr.key]; else next[gr.key] = op.value;
+        set(next);
+        // update in place: the sheet doesn't jump
+        d.querySelectorAll(`[data-g="${c.dataset.g}"]`).forEach((b) => b.setAttribute('aria-pressed', String(on(gr, gr.options[+b.dataset.o].value))));
+        d.querySelector('[data-clear]').disabled = !n();
+      });
+      doc.body.append(d);
+      draw();
+      uiCloseOnRoute(d);
+      d.showModal();
+      d.querySelector('[data-done]').focus({ preventScroll: true });
+    }
+    if (btn) { btn.addEventListener('click', open); }
+    set(o.value, true);
+    return { get value() { return copy(value); }, set: (v) => set(v, true), open, clear: () => set({}), paint };
+  }
+
+  if (g.MutationObserver) {
+    let queued = false;
+    const later = () => { if (queued) return; queued = true; g.requestAnimationFrame(() => { queued = false; scanDates(doc.body); doc.querySelectorAll('dialog[data-guard]').forEach((d) => uiGuardClose(d)); }); };
+    const begin = () => { later(); new MutationObserver(later).observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'type', 'data-guard', 'disabled'] }); };
+    if (doc.body) begin(); else doc.addEventListener('DOMContentLoaded', begin);
+  }
+
+  Object.assign(g, { uiDateChips, uiGuardClose, uiFilters, uiToast, uiAsk, uiConfirm, uiBusy, uiCopy, uiShare, uiDownload, uiKeepScroll, uiCloseOnRoute });
 })(window);

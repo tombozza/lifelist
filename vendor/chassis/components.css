@@ -222,8 +222,9 @@ select.ui-input {
 .ui-addrow { display: flex; gap: var(--sp-2); align-items: center; }
 .ui-addrow > .ui-input { flex: 1 1 auto; min-inline-size: 80px; }
 .ui-addrow > :not(.ui-input) { flex: none; }
-/* A search box: <input class="ui-input search" type="search"> */
-.ui-input.search {
+/* A search box: <input class="ui-input" type="search"> (or .search). Every search box shows the magnifier, so it reads
+   as search without grey example text (Tom, 30 Nov 2026; RULES W1). */
+.ui-input:is(.search, [type='search']) {
   padding-left: 36px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.5' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3Cpath d='m10.5 10.5 3 3' stroke='%23888' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: 12px center; background-size: 16px;
@@ -586,6 +587,9 @@ progress.ui-progress.bad { color: var(--danger); }
 .ui-pickfield { display: flex; align-items: center; gap: var(--sp-2); text-align: start; cursor: pointer; color: var(--text); font: inherit; font-size: var(--text-input); }
 .ui-pickfield > span { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-pickfield > .none { color: var(--text-3); }
+/* A long native <select> (more than 8 choices) is swapped for one of these by picker.js (uiPickSelect, 30 Nov 2026):
+   the select stays in the page, hidden, so the app's own code still reads and sets it. */
+select[data-ui-picked] { display: none; }   /* picker.js also hides it inline, so an app's own select rule can't show it */
 .ui-pickfield::after { content: ''; flex: none; inline-size: 8px; block-size: 8px; margin-inline-end: 4px; border: solid var(--text-3); border-width: 2px 2px 0 0; transform: rotate(45deg); }
 
 /* The icon chooser, uiPickIcon() in picker.js: the same sheet, with a grid of icon buttons; the current one
@@ -997,3 +1001,8 @@ theme-switch[compact] { display: inline-flex; }
   body:has(.ui-tabbar):has(> .ui-fab:not([hidden])) .ui-toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
   body:has(.ui-tabbar) .ui-actionbar { bottom: max(var(--sp-3), calc(env(safe-area-inset-bottom) + 8px)); }
 }
+
+/* ── Quick dates ── ui.js puts Today, Tomorrow, Next week chips above every date box (uiDateChips, 30 Nov 2026; RULES C4).
+   In a .ui-field the field's gap spaces them; anywhere else the row keeps its own gap below. */
+.ui-datechips { gap: var(--sp-1); }
+:not(.ui-field) > .ui-datechips { margin-block-end: var(--sp-2); }

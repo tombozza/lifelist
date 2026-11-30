@@ -88,6 +88,13 @@ declare global {
     distance(a: string, b: string, max?: number): number;
     norm(s: unknown): string;
   };
+  interface UiFilterGroup { key: string; label: string; multi?: boolean; options: { value: string | number; label: string }[] }
+  function uiFilters(button: HTMLElement | null, o: { groups: UiFilterGroup[] | (() => UiFilterGroup[]); value?: Record<string, unknown>;
+    onChange?: (value: Record<string, unknown>) => void }): { readonly value: Record<string, unknown>; set(v: Record<string, unknown>): void; open(): void; clear(): void; paint(): void };
+  function uiGuardClose(d: HTMLElement, o?: { root?: HTMLElement; changed?: () => boolean; close?: () => void; title?: string }):
+    { changed(): boolean; ask(): Promise<boolean>; reset(): void; done(): void } | null;
+  function uiDateChips(input: HTMLInputElement, o?: { past?: boolean }): HTMLElement;
+  function uiPickSelect(sel: HTMLSelectElement, o?: { title?: string }): HTMLButtonElement;
   interface Window { uiDate: typeof uiDate; uiFuzzy: typeof uiFuzzy }
 }
 export {};

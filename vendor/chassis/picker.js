@@ -405,4 +405,88 @@
     });
   }
   window.uiPickIcon = uiPickIcon;
+
+  /* Long native drop-downs become the picker (Tom, 30 Nov 2026: "Should choosing from a list use the app's
+     search-and-pick sheet instead of the phone's drop-down?" Yes. Short lists of about 8 or fewer keep the native
+     control). Every <select> with more than 8 choices, or marked data-pick, is swapped for a .ui-pickfield that
+     opens uiPick with a search box. The select stays in the page, hidden: the app's own code still reads
+     sel.value, sets it, rebuilds its options and hears its 'change' event, so an app changes nothing.
+     Left alone: <select data-native>, multiple selects, and selects React draws (a React app calls uiPick itself).
+     Manual: uiPickSelect(sel, { title }) for one select of 8 or fewer. An option with value "" is the "none" choice:
+     it sits under the list, like uiPick's extras. Optgroups become the groups. */
+  const LONG = 8;
+  const P = HTMLSelectElement.prototype;
+  const dv = Object.getOwnPropertyDescriptor(P, 'value'), di = Object.getOwnPropertyDescriptor(P, 'selectedIndex');
+  const fields = new Map();   // select → its button
+  const isReact = (el) => Object.keys(el).some((k) => k.startsWith('__react'));
+  const nameOf = (sel) => {
+    const l = sel.labels && sel.labels[0];
+    if (l) {
+      const s = l.querySelector(':scope > span');
+      if (s) return s.textContent.replace(/\s+/g, ' ').trim();
+      const c = l.cloneNode(true); c.querySelectorAll('select, button, input').forEach((x) => x.remove());
+      const t = c.textContent.replace(/\s+/g, ' ').trim(); if (t) return t;
+    }
+    return (sel.getAttribute('aria-label') || sel.title || '').trim();
+  };
+  function uiPickSelect(sel, o) {
+    if (!sel || fields.has(sel)) return fields.get(sel);
+    o = o || {};
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = ['ui-input', 'ui-pickfield', ...[...sel.classList].filter((c) => c !== 'ui-input' && c !== 'ui-select')].join(' ');
+    const cs = getComputedStyle(sel), parent = sel.parentElement;
+    // Inside a toolbar the box keeps the select's size; in a field it fills the field like any text box.
+    if (parent && !parent.matches('.ui-field, label') && sel.offsetWidth) { btn.style.inlineSize = sel.offsetWidth + 'px'; btn.style.maxInlineSize = '100%'; if (cs.flex && cs.flex !== '0 1 auto') btn.style.flex = cs.flex; }
+    sel.after(btn);
+    sel.dataset.uiPicked = ''; sel.style.display = 'none';
+    const paint = () => {
+      const opt = sel.options[sel.selectedIndex];
+      const t = opt ? opt.textContent.trim() : '';
+      const none = !opt || opt.value === '';
+      btn.innerHTML = `<span${none ? ' class="none"' : ''}>${esc(t || '—')}</span>`;
+      btn.disabled = sel.disabled; btn.hidden = sel.hidden;
+      const n = nameOf(sel);
+      btn.setAttribute('aria-label', n ? `${n}: ${t}` : t);
+    };
+    // The app sets sel.value or selectedIndex without an event: the box follows.
+    Object.defineProperty(sel, 'value', { configurable: true, get() { return dv.get.call(this); }, set(v) { dv.set.call(this, v); paint(); } });
+    Object.defineProperty(sel, 'selectedIndex', { configurable: true, get() { return di.get.call(this); }, set(v) { di.set.call(this, v); paint(); } });
+    new MutationObserver(paint).observe(sel, { childList: true, subtree: true, attributes: true, characterData: true });
+    sel.addEventListener('change', paint);
+    // Tapping the field's label opens the picker, as it would focus a select.
+    for (const l of sel.labels || []) l.addEventListener('click', (e) => { if (!btn.contains(e.target) && e.target !== sel) { e.preventDefault(); btn.click(); } });
+    btn.addEventListener('click', async () => {
+      const items = [], extras = [];
+      for (const opt of sel.options) {
+        if (opt.hidden || (opt.disabled && opt.value === '')) continue;
+        const g = opt.parentElement && opt.parentElement.tagName === 'OPTGROUP' ? opt.parentElement.label : '';
+        (opt.value === '' ? extras : items).push({ id: opt.value, name: opt.textContent.trim(), group: g });
+      }
+      const r = await uiPick({ title: o.title || sel.dataset.pickTitle || nameOf(sel) || 'Choose', label: 'Search', items, extras, current: dv.get.call(sel) });
+      if (!r || String(r.id) === dv.get.call(sel)) return;
+      dv.set.call(sel, String(r.id)); paint();
+      sel.dispatchEvent(new Event('input', { bubbles: true }));
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    paint();
+    fields.set(sel, btn);
+    return btn;
+  }
+  function scanSelects(root) {
+    for (const [sel, btn] of fields) if (!sel.isConnected) { btn.remove(); fields.delete(sel); }
+    if (!root || !root.querySelectorAll) return;
+    for (const sel of root.querySelectorAll('select:not([multiple]):not([data-native]):not([data-ui-picked])')) {
+      if (sel.options.length <= LONG && !sel.hasAttribute('data-pick')) continue;
+      if (isReact(sel) || sel.closest('.mg-scrim, .ui-pick, [data-native]')) continue;
+      uiPickSelect(sel);
+    }
+  }
+  if (window.MutationObserver) {
+    let queued = false;
+    const later = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; scanSelects(document.body); }); };
+    const begin = () => { scanSelects(document.body); new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); };
+    if (document.body) begin(); else document.addEventListener('DOMContentLoaded', begin);
+  }
+  window.uiPickSelect = uiPickSelect;
 })();
