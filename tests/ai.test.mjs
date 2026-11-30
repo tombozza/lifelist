@@ -1,4 +1,4 @@
-// AI Updates for Life List: the schema, resolve, the handlers against a fake app, and the
+// AI Updates for Life Kanban: the schema, resolve, the handlers against a fake app, and the
 // context. Run from the app folder:  node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -44,7 +44,7 @@ function open() {
     resolve: async item => resolveItem(item, app.state, app.env()),
     apply: async (item, choice) => {
       const handler = handlers[item.type];
-      if (!handler) throw new Error(`“${item.type}” isn’t something Life List does`);
+      if (!handler) throw new Error(`“${item.type}” isn’t something Life Kanban does`);
       return keepScroll(() => handler(item.action, choice));
     },
     done: () => keepScroll(() => app.render()),

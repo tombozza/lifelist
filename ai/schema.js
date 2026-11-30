@@ -1,10 +1,10 @@
-// Life List's AI Updates contract (sites/ai-updates/MAINTAINING.md). Plain ES module with no
+// Life Kanban's AI Updates contract (sites/ai-updates/MAINTAINING.md). Plain ES module with no
 // imports, read by the app (ai/updates.js), by node --test (tests/) and by the docs build.
 // The words in `description` are what ChatGPT reads in its action reference, so write them
 // for ChatGPT. The rules behind them are in ai/logic.js and ai/guide.md.
 
 const date = { $ref: '#/defs/date' };
-const name = (what, more = '') => ({ type: 'string', minLength: 1, maxLength: 80, description: `${what} name exactly as listed in the context${more}. It must already exist: Life List never creates ${what.toLowerCase()}s from here.` });
+const name = (what, more = '') => ({ type: 'string', minLength: 1, maxLength: 80, description: `${what} name exactly as listed in the context${more}. It must already exist: Life Kanban never creates ${what.toLowerCase()}s from here.` });
 
 const taskRef = {
   task: { type: 'string', minLength: 1, maxLength: 200, description: 'The task’s title as Tom said it (or as listed in the context).' },
@@ -15,7 +15,7 @@ const PRIORITY = { enum: ['none', 'minimal', 'low', 'medium', 'high', 'urgent'],
 const SIZE = { enum: ['xs', 's', 'm', 'l', 'xl', 'xxl'], description: 'Effort: xs, s, m, l, xl or xxl. Leave out for the default (xs).' };
 const TAGS = { type: 'array', minItems: 1, maxItems: 10, items: name('Tag'), description: 'Tag names. At most one tag from each tag category.' };
 
-// Where a task goes. These are Life List's real places (KANBAN_COLS and the tiers in app.js).
+// Where a task goes. These are Life Kanban's real places (KANBAN_COLS and the tiers in app.js).
 const PLACES = ['today', 'day', 'ready', 'backlog', 'waiting', 'blocked', 'ongoing', 'list', 'off_board', 'notes'];
 const placeHelp = 'today = on Today’s list; day = on the Today list of the date in "day"; ready = Live but no day yet (the Ready sheet); backlog, waiting, blocked, ongoing = that board column; list = its theme’s list, off the board; off_board = the list’s “Off board” tier; notes = parked in Notes';
 
@@ -25,7 +25,7 @@ const WEEKDAY = { enum: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday',
 
 export default {
   app: 'life_list',
-  name: 'Life List',
+  name: 'Life Kanban',
   v: 1,
   accepts: [1],
   defs: {

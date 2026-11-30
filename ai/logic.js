@@ -1,4 +1,4 @@
-// Life List's AI Updates logic: names → records, each action → the app's own calls, and the
+// Life Kanban's AI Updates logic: names → records, each action → the app's own calls, and the
 // "Copy for ChatGPT" context. Pure (no DOM, no globals), so node --test can run it
 // (tests/ai.test.mjs). The browser glue is ai/updates.js; the contract is ai/schema.js.
 //
@@ -195,7 +195,7 @@ function resolveTheme(state, nameIn, key, choices, problems) {
   if (m.hit) return m.hit;
   const near = new Set(m.options.map(o => o.item.id));
   const ordered = [...m.options.map(o => o.item), ...themes.filter(t => !near.has(t.id))];
-  problems.push({ key, reason: m.options.length && m.options[0].score === 1 ? `More than one theme is called “${nameIn}”. Which one?` : `There’s no theme called “${nameIn}” (Life List doesn’t make new ones from here). Pick one:`,
+  problems.push({ key, reason: m.options.length && m.options[0].score === 1 ? `More than one theme is called “${nameIn}”. Which one?` : `There’s no theme called “${nameIn}” (Life Kanban doesn’t make new ones from here). Pick one:`,
     options: ordered.map(t => ({ value: choiceValue(key, t.id), label: t.name })) });
   return null;
 }
@@ -226,7 +226,7 @@ function resolveTag(state, nameIn, key, choices, problems) {
   if (m.hit) return m.hit;
   const near = new Set(m.options.map(o => o.item.id));
   const ordered = [...m.options.map(o => o.item), ...tags.filter(t => !near.has(t.id))];
-  problems.push({ key, reason: m.options.length && m.options[0].score === 1 ? `“${nameIn}” is in more than one tag category. Which one?` : `There’s no tag called “${nameIn}” (Life List doesn’t make new ones from here). Pick one, or leave it off:`,
+  problems.push({ key, reason: m.options.length && m.options[0].score === 1 ? `“${nameIn}” is in more than one tag category. Which one?` : `There’s no tag called “${nameIn}” (Life Kanban doesn’t make new ones from here). Pick one, or leave it off:`,
     options: [...ordered.map(t => ({ value: choiceValue(key, t.id), label: `${t.catName} › ${t.name}` })), { value: choiceValue(key, ''), label: 'Leave this tag off' }] });
   return null;
 }
@@ -241,7 +241,7 @@ function oneTagPerCategory(tags, problems) {
   const seen = new Map();
   for (const t of tags) {
     if (seen.has(t.catId) && seen.get(t.catId).id !== t.id) {
-      problems.push({ key: 'tags', reason: `Life List takes one tag per category: “${seen.get(t.catId).name}” and “${t.name}” are both ${t.catName}.` });
+      problems.push({ key: 'tags', reason: `Life Kanban takes one tag per category: “${seen.get(t.catId).name}” and “${t.name}” are both ${t.catName}.` });
       return;
     }
     seen.set(t.catId, t);
@@ -517,7 +517,7 @@ const PLANNERS = { add_task: planAdd, update_task: planUpdate, complete_task: pl
  */
 export function planAction(action, state, env, choice) {
   const planner = PLANNERS[action?.type];
-  if (!planner) return { ok: false, reason: `“${action?.type}” isn’t something Life List does.` };
+  if (!planner) return { ok: false, reason: `“${action?.type}” isn’t something Life Kanban does.` };
   return planner(action, state, env, parseChoice(choice));
 }
 
@@ -531,7 +531,7 @@ export function resolveItem(item, state, env) {
 export function runCalls(app, calls) {
   let created;
   for (const { fn, args } of calls) {
-    if (typeof app[fn] !== 'function') throw new Error(`Life List has no ${fn}()`);
+    if (typeof app[fn] !== 'function') throw new Error(`Life Kanban has no ${fn}()`);
     const out = app[fn](...args.map(a => (a === '$new' ? created?.id : a)));
     if (fn === 'addTask' || fn === 'scheduleOccurrence') created = out;
   }
