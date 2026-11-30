@@ -1022,8 +1022,14 @@ function renderSettingsCounts() {
     set('settings-bin-sub', binned ? plural(binned, 'task') : 'Empty');
 }
 
+function savedNoteOpen() {
+    return currentView === 'notes' && !noteDraft && noteSel !== 'parked' && !!getSmartNote(noteSel);
+}
+
 function syncQuickAddVisibility() {
-    document.getElementById('quick-add').style.display = currentView === 'admin' ? 'none' : '';
+    // A saved note has its own add box (it files the item into the note), so the
+    // app-wide one would be a second, identical box (Tom: yes, 30 Nov 2026)
+    document.getElementById('quick-add').style.display = currentView === 'admin' || savedNoteOpen() ? 'none' : '';
     // + adds a task, which means nothing on Admin, and there it sat on top of
     // the tag boxes' Add buttons
     document.getElementById('fab').hidden = currentView === 'admin';
@@ -1437,6 +1443,7 @@ function renderNotes() {
     if (noteDraft) renderNoteBuilder();
     else if (!parked) renderSmartNote(getSmartNote(noteSel));
     else renderParkedNotes();
+    syncQuickAddVisibility();
     window.scrollTo(0, y);
 }
 
@@ -1991,7 +1998,8 @@ function createListItem(task, opts = {}) {
     kanbanBtn.title = task.kanbanColumn ? 'Take off board' : 'Add to board';
     kanbanBtn.setAttribute('aria-label', kanbanBtn.title);
     if (task.kanbanColumn) {
-        kanbanBtn.innerHTML = uiIcon('x');
+        // Back to the list, not an ×: an × read as delete (Tom: yes, 30 Nov 2026)
+        kanbanBtn.innerHTML = uiIcon('arrow-back-up');
     } else {
         kanbanBtn.innerHTML = uiIcon('arrow-right');
     }
@@ -5587,6 +5595,20 @@ function init() {
         selectedIds.forEach(id => backToList(id));
         selectedIds.clear(); document.getElementById('bulk-count').textContent = '0 selected';
         renderLists();
+    });
+    // Delete the picked tasks into Recently deleted (Tom: yes, 30 Nov 2026). More
+    // than one asks first (RULES I5: many at once), and Undo brings them all back.
+    document.getElementById('bulk-delete').addEventListener('click', async () => {
+        const tasks = [...selectedIds].map(id => state.tasks.find(t => t.id === id)).filter(Boolean);
+        if (!tasks.length) return;
+        if (tasks.length > 1 && !await uiConfirm({ title: `Delete ${tasks.length} tasks?`, body: 'They go to Recently deleted in Settings for 30 days.', ok: 'Delete ' + tasks.length })) return;
+        const now = Date.now();
+        const entries = tasks.map(t => binDelete(state, t, now, genId()));
+        selectedIds.clear(); document.getElementById('bulk-count').textContent = '0 selected';
+        saveState();
+        render();
+        showToast(tasks.length === 1 ? 'Deleted ' + tasks[0].title : `Deleted ${tasks.length} tasks`,
+            { undo: () => entries.forEach(e => restoreFromBin(e.id)) });
     });
     document.getElementById('bulk-snooze').addEventListener('click', () => {
         if (!selectedIds.size) return;

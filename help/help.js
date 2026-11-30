@@ -277,7 +277,7 @@
         'Open Notes and tap + Filter.',
         'Pick the themes, sub-themes and tags to include, and any to leave out.',
         'Name it and tap Save as note.',
-        'Quick add while that note is open parks the new item in it.',
+        'The add box under the note’s name adds an item and parks it in the note.',
       ],
       done: 'The note lists every open task that matches, wherever it lives, one tap away.',
       related: ['park', 'tags'],
