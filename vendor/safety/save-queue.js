@@ -83,13 +83,13 @@ export function createSaveQueue({ name, send, onChange, onDrop, storage }) {
 /** A small status for a top bar: empty while saved, "Saving…", or "Not saved yet" with Retry. */
 export function saveStatus(queue) {
   const el = document.createElement('span');
-  el.className = 'ui-actions';
+  el.className = 'ui-actions ui-savestatus';
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
   let shown = '';
   queue.subscribe((s) => {
     const html = !s.waiting ? ''
-      : s.failing ? `<span class="ui-badge warn">${s.lastError || 'Not saved yet'}</span><button type="button" class="ui-btn small" data-sq-retry>Retry</button>`
+      : s.failing ? `<span class="ui-badge warn">${s.lastError || 'Not saved yet'}</span><button type="button" class="ui-btn small" data-sq-retry aria-label="${s.lastError || 'Not saved yet'}: retry">Retry</button>`
       : '<span class="ui-hint">Saving…</span>';
     if (html !== shown) { el.innerHTML = html; shown = html; }
   });

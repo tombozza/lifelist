@@ -286,6 +286,10 @@
       drawList();
       fit();
       d.showModal();
+      // the page changes underneath (a hash route): Help closes instead of sitting over the wrong page (29 Nov 2026)
+      const at = location.hash;
+      const onRoute = () => { if (location.hash === at) return; removeEventListener('hashchange', onRoute); if (d.open) d.close(); };
+      addEventListener('hashchange', onRoute);
       const start = o.start && byId.get(o.start);
       if (start) showGuide(start, false);
       else if (matchMedia('(pointer: fine)').matches) q.focus();

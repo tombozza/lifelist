@@ -5719,7 +5719,8 @@ function init() {
         if (rollOverPlan() || archived) { saveState(); render(); }
         renderSyncStatus();
     };
-    setInterval(periodicChecks, 60000);
+    // Hidden: nothing (a change here saves to the cloud; the account's daily request allowance). Coming back catches up.
+    setInterval(() => { if (!document.hidden) periodicChecks(); }, 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { periodicChecks(); render(); } });
 
     // Move-to modal

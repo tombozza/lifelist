@@ -69,10 +69,12 @@ const setRoute = v => { try { localStorage.setItem(ROUTE_KEY, v); } catch { /* p
  * @returns {Promise<any|null>}       The applied result, or null if closed without one.
  */
 export function openMagic(o) {
+  // A double tap on the sparkle opens one sheet, not two stacked (Food Planner, 29 Nov 2026).
+  if (document.querySelector('.mg-scrim')) return Promise.resolve(null);
   return new Promise(resolve => {
     const opener = document.activeElement;
     const val = x => (typeof x === 'function' ? x() : x);
-    const st = { updating: false, route: null, canRun: false, offer: false, editingKey: false, busy: false, status: '', error: '', copied: false, prepared: null, preparing: false, result: undefined, reply: '' };
+    const st = { asking: false, fromRun: false, updating: false, route: null, canRun: false, offer: false, editingKey: false, busy: false, status: '', error: '', copied: false, prepared: null, preparing: false, result: undefined, reply: '' };
 
     const wrap = document.createElement('div');
     wrap.className = 'mg-scrim';
@@ -111,12 +113,23 @@ export function openMagic(o) {
     let closed = false;
     const close = (val = null) => {
       if (closed) return; closed = true;
-      wrap.remove(); document.removeEventListener('keydown', onKey, true);
+      wrap.remove(); document.removeEventListener('keydown', onKey, true); removeEventListener('hashchange', onRoute);
       if (opener && opener.focus && document.contains(opener)) opener.focus({ preventScroll: true });
       resolve(val);
     };
-    const onKey = e => { if (e.key === 'Escape' && !st.busy) { e.stopPropagation(); close(); } };
+    // Closing by hand (×, Esc, the backdrop) after a paid run that hasn't been used asks first: the run cost money,
+    // and closing used to throw the result away (Lore, 29 Nov 2026).
+    const leave = () => {
+      if (st.busy) return;
+      if (st.result !== undefined && st.fromRun && o.preview && !st.asking) { st.asking = true; return render(); }
+      close();
+    };
+    const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); if (st.asking) { st.asking = false; render(); } else leave(); } };
     document.addEventListener('keydown', onKey, true);
+    // The page changes underneath (a hash route): the sheet goes with it.
+    const at = location.hash;
+    const onRoute = () => { if (location.hash !== at && !st.busy) close(); };
+    addEventListener('hashchange', onRoute);
 
     const setStatus = s => { st.status = s; const el = body.querySelector('.mg-status-text'); if (el) el.textContent = s; };
 
@@ -143,24 +156,35 @@ export function openMagic(o) {
     }
 
     function freeSteps() {
-      const needPrep = o.prepare && st.prepared == null;
+      // Copy waits for a prepare step only when its text is to be checked; a check:false step ("Share the photos") is
+      // optional, so the prompt can be copied straight away (Vinted Helper, Emojsaic, 29 Nov 2026).
+      const needPrep = o.prepare && st.prepared == null && o.prepare.check !== false;
+      // One filled button at a time (RULES K2): the step to do next.
+      const replyNext = st.copied || !!st.reply.trim();
       let n = 0;
       const step = (html, done = false) => `<li class="${done ? 'mg-done' : ''}"><span>${++n}</span><div>${html}</div></li>`;
       return `<ol class="mg-steps">
         ${o.prepare ? step(st.prepared == null
-          ? `<div class="mg-stack">${esc(o.prepare.note ?? '')}<div><button type="button" class="mg-ghost" data-mg="prepare" ${st.preparing ? 'disabled' : ''}>${esc(o.prepare.label)}</button></div></div>`
+          ? `<div class="mg-stack">${esc(o.prepare.note ?? '')}<div><button type="button" class="${needPrep ? 'mg-go' : 'mg-ghost'}" data-mg="prepare" ${st.preparing ? 'disabled' : ''}>${esc(o.prepare.label)}</button></div></div>`
           : o.prepare.check === false
             ? `<div class="mg-stack">${esc(st.prepared)}<div><button type="button" class="mg-ghost" data-mg="prepare" ${st.preparing ? 'disabled' : ''}>${esc(o.prepare.again ?? o.prepare.label)}</button></div></div>`
             : `<label class="mg-stack" for="mg-prep">Check<textarea id="mg-prep" rows="5">${esc(st.prepared)}</textarea></label>`, st.prepared != null) : ''}
-        ${step(`<div class="mg-stack">Copy the prompt<div><button type="button" class="${needPrep ? 'mg-ghost' : 'mg-go'}" data-mg="copy" ${needPrep || st.updating ? 'disabled' : ''}>${st.copied ? 'Copied ✓' : 'Copy prompt'}</button></div></div>`, st.copied)}
-        ${step(`Send it: <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT ↗</a> · <a href="https://claude.ai/new" target="_blank" rel="noopener">claude.ai ↗</a>`)}
+        ${step(`<div class="mg-stack">Copy the prompt<div><button type="button" class="${needPrep || replyNext ? 'mg-ghost' : 'mg-go'}" data-mg="copy" ${needPrep || st.updating ? 'disabled' : ''}>${st.copied ? 'Copied ✓' : 'Copy prompt'}</button></div></div>`, st.copied)}
+        ${step(`<div class="mg-stack"><span>Send it: <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT ↗</a> · <a href="https://claude.ai/new" target="_blank" rel="noopener">claude.ai ↗</a></span>${o.freeNote ? `<span>${esc(o.freeNote)}</span>` : ''}</div>`)}
         ${step(`<label class="mg-stack" for="mg-reply">Reply<textarea id="mg-reply" rows="5">${esc(st.reply)}</textarea></label>`)}
       </ol>
-      ${o.freeNote ? `<p class="mg-note">${esc(o.freeNote)}</p>` : ''}
-      <div class="mg-actions"><button type="button" class="mg-go" data-mg="read">Use this reply</button></div>`;
+      <div class="mg-actions"><button type="button" class="${replyNext ? 'mg-go' : 'mg-ghost'}" data-mg="read">Use this reply</button></div>`;
     }
 
     function render() {
+      if (st.asking) {
+        body.innerHTML = `<div class="mg-ask" role="alertdialog" aria-labelledby="mg-ask-t"><p id="mg-ask-t"><strong>Close without using it?</strong></p>
+          <p>This result was paid for. Closing throws it away, and running again pays again.</p>
+          <div class="mg-actions"><button type="button" class="mg-ghost mg-danger" data-mg="discard">Throw it away</button>
+          <button type="button" class="mg-go" data-mg="keep">Keep it</button></div></div>`;
+        body.querySelector('[data-mg="keep"]')?.focus({ preventScroll: true });
+        return;
+      }
       if (st.result !== undefined && o.preview) {
         body.innerHTML = `<div class="mg-preview">${o.preview(st.result)}</div>
           ${st.error ? `<p class="mg-error" role="alert">${esc(st.error)}</p>` : ''}
@@ -195,10 +219,12 @@ export function openMagic(o) {
     }
 
     wrap.addEventListener('click', async e => {
-      if (e.target === wrap && !st.busy) return close();
+      if (e.target === wrap) return leave();
       const b = e.target.closest('[data-mg]'); if (!b || b.disabled) return;
       const a = b.dataset.mg;
-      if (a === 'close') return close();
+      if (a === 'close') return leave();
+      if (a === 'keep') { st.asking = false; return render(); }
+      if (a === 'discard') return close();
       if (a === 'key-save') {
         const v = (body.querySelector('#mg-key')?.value ?? '').trim();
         if (!/^sk-ant-\S{20,}$/.test(v)) { st.error = 'That doesn’t look like an Anthropic API key — they start sk-ant-.'; return render(); }
@@ -225,6 +251,7 @@ export function openMagic(o) {
         st.preparing = false; return render();
       }
       if (a === 'read') {
+        st.fromRun = false;
         const t = body.querySelector('#mg-reply')?.value ?? '';
         st.reply = t;
         if (!t.trim()) { st.error = 'Paste the reply first.'; return render(); }
@@ -236,12 +263,21 @@ export function openMagic(o) {
         try { text = await o.run(setStatus); }
         catch (err) { st.busy = false; st.error = `${err?.message ?? err} — the Free route still works.`; return render(); }
         st.busy = false;
+        // Kept as the Free route's reply too, so a reply that fails its check isn't lost (or paid for twice).
+        st.reply = String(text ?? ''); st.fromRun = true;
         return accept(text);
       }
-      if (a === 'again') { st.result = undefined; st.error = ''; st.copied = false; return render(); }
+      if (a === 'again') { st.result = undefined; st.fromRun = false; st.error = ''; st.copied = false; return render(); }
       if (a === 'apply') return doApply();
     });
-    wrap.addEventListener('input', e => { if (e.target.id === 'mg-reply') st.reply = e.target.value; if (e.target.id === 'mg-prep') st.prepared = e.target.value; });
+    wrap.addEventListener('input', e => {
+      if (e.target.id === 'mg-prep') st.prepared = e.target.value;
+      if (e.target.id !== 'mg-reply') return;
+      st.reply = e.target.value;
+      const next = st.copied || !!st.reply.trim(), copy = body.querySelector('[data-mg="copy"]'), read = body.querySelector('[data-mg="read"]');
+      if (read) read.className = next ? 'mg-go' : 'mg-ghost';
+      if (copy && !copy.disabled) copy.className = next ? 'mg-ghost' : 'mg-go';
+    });
 
     // first paint, then find out whether the paid route exists
     const decide = can => {

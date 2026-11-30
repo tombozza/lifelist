@@ -21,6 +21,7 @@
      if (await uiConfirm({ title: 'Delete Harry?', body: 'This removes Harry and all 12 bookings…',
                            ok: 'Delete person', type: 'Harry' })) …   // type: they type the name first
 
+     uiAsk({ title: 'Swim shorts', stack: true, buttons: [...] })   // a column of choices (a ⋯ menu as a sheet)
      const v = await uiAsk({ title: 'Leave without saving?', buttons: [
        { label: 'Keep editing', value: null }, { label: 'Throw away changes', value: 'drop', danger: true } ] });
      const name = await uiAsk({ title: 'Rename list', input: { label: 'Name', value: list.name },
@@ -30,6 +31,8 @@
      await uiCopy(text, { button })                          // the button says "Copied" for a moment
      await uiShare({ title, text, url, files })              // the share sheet, else download / copy
      uiDownload('house-book-backup-2026-11-21.json', data)   // an object becomes pretty JSON
+     const keep = uiKeepScroll(); … keep.restore()           // Back to a list puts it where it was (hash routers)
+     uiCloseOnRoute(dialog)                                  // this sheet closes if the page's hash changes
 */
 (function (g) {
   'use strict';
@@ -60,9 +63,21 @@
       el.append(b);
     }
     const sheet = topSheet();
-    if (sheet && el.showPopover) { el.popover = 'manual'; sheet.append(el); el.showPopover(); }
-    else doc.body.append(el);
-    toastTimer = setTimeout(() => el.remove(), o.ms || (action ? 6000 : o.bad ? 5000 : 2500));
+    let watch = null;
+    if (sheet && el.showPopover) {
+      el.popover = 'manual'; sheet.append(el); el.showPopover();
+      // The sheet closes (or a React sheet is unmounted) while the toast is up: the toast moves to the page instead of
+      // vanishing with it, so an Undo fired just before a sheet closes can still be tapped (Media Tracker, 29 Nov 2026).
+      const rescue = () => {
+        if (el.parentNode !== sheet || (sheet.isConnected && sheet.open)) return;
+        if (watch) { watch.disconnect(); watch = null; }
+        try { el.hidePopover(); } catch { /* already hidden */ }
+        el.removeAttribute('popover'); doc.body.append(el);
+      };
+      sheet.addEventListener('close', rescue, { once: true });
+      if (g.MutationObserver) { watch = new MutationObserver(rescue); watch.observe(doc.body, { childList: true, subtree: true }); }
+    } else doc.body.append(el);
+    toastTimer = setTimeout(() => { if (watch) watch.disconnect(); el.remove(); }, o.ms || (action ? 6000 : o.bad ? 5000 : 2500));
     return el;
   }
 
@@ -78,7 +93,7 @@
       const d = doc.createElement('dialog');
       d.className = 'ui-sheet ui-ask';
       d.setAttribute('aria-labelledby', id + '-t');
-      const choice = buttons.some((b) => b.sub);
+      const choice = !!o.stack || buttons.some((b) => b.sub);   // stack: a column of choices, with or without a second line
       const btn = (b, i) => `<button type="button" class="ui-btn${choice ? ' choice' : ''}${b.primary ? ' primary' : ''}${b.danger ? ' danger' : ''}" data-i="${i}">${
         choice ? `<strong>${esc(b.label)}</strong>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}` : esc(b.label)}</button>`;
       const inp = o.input;
@@ -208,5 +223,65 @@
     return null;
   }
 
-  Object.assign(g, { uiToast, uiAsk, uiConfirm, uiBusy, uiCopy, uiShare, uiDownload });
+  // ── Back keeps the list's place (hash-router apps) ───────────────────────────
+  // A list redrawn on every hash change starts at the top again after Back from an item (ADHD Field Guide, 29 Nov 2026).
+  // Call once, before the app's own hashchange listener; after drawing a route call keep.restore():
+  //   const keep = uiKeepScroll();  addEventListener('hashchange', draw);  function draw() { …; keep.restore(); }
+  // It remembers the scroll place of every hash you leave and puts it back when you come back to that hash.
+  function uiKeepScroll() {
+    const places = new Map();
+    let here = g.location.hash;
+    g.addEventListener('hashchange', () => { places.set(here, g.scrollY); here = g.location.hash; });
+    return {
+      restore() {
+        const y = places.get(g.location.hash);
+        if (y == null) return;
+        g.requestAnimationFrame(() => g.scrollTo(0, y));
+      },
+      forget(hash) { places.delete(hash == null ? g.location.hash : hash); },
+    };
+  }
+
+  // ── Sheets close when the page changes underneath ───────────────────────────
+  // A sheet left open after a hash change sits over the wrong page (Lore, Content Hub, Food Planner, 29 Nov 2026).
+  // uiCloseOnRoute(dialog) closes that one sheet on the next hash change; the shared sheets call it themselves.
+  function uiCloseOnRoute(d) {
+    if (!d) return d;
+    const at = g.location.hash;
+    const off = () => { g.removeEventListener('hashchange', shut); };
+    const shut = () => { if (g.location.hash === at) return; off(); if (d.open) d.close(); };
+    g.addEventListener('hashchange', shut);
+    d.addEventListener('close', off, { once: true });
+    return d;
+  }
+
+  // ── A file picker the keyboard can reach ─────────────────────────────────────
+  // <label class="ui-btn">Add photos<input type="file" hidden></label> can't take focus: a hidden input is skipped and a
+  // label isn't focusable (Emojsaic, 29 Nov 2026; Finance Centre, Harry's Gallery, Food Planner had the same). Every such
+  // label becomes a focusable button that Enter or Space opens. New code should use a <button> that calls input.click().
+  const fileInputOf = (l) => l.control && l.control.type === 'file' ? l.control : null;
+  function reachFiles(root) {
+    if (!root || !root.querySelectorAll) return;
+    for (const l of root.querySelectorAll('label')) {
+      const f = fileInputOf(l);
+      if (!f || l.hasAttribute('tabindex') || l.dataset.uiFile != null) continue;
+      if (!(f.hidden || g.getComputedStyle(f).display === 'none')) continue;
+      l.dataset.uiFile = ''; l.tabIndex = 0; if (!l.getAttribute('role')) l.setAttribute('role', 'button');
+    }
+  }
+  doc.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const l = e.target && e.target.closest && e.target.closest('label[data-ui-file]');
+    const f = l && fileInputOf(l);
+    if (!f || f.disabled || l.getAttribute('aria-disabled') === 'true') return;
+    e.preventDefault(); f.click();
+  });
+  if (g.MutationObserver) {
+    let queued = false;
+    const later = () => { if (queued) return; queued = true; g.requestAnimationFrame(() => { queued = false; reachFiles(doc.body); }); };
+    const begin = () => { reachFiles(doc.body); new MutationObserver(later).observe(doc.body, { childList: true, subtree: true }); };
+    if (doc.body) begin(); else doc.addEventListener('DOMContentLoaded', begin);
+  }
+
+  Object.assign(g, { uiToast, uiAsk, uiConfirm, uiBusy, uiCopy, uiShare, uiDownload, uiKeepScroll, uiCloseOnRoute });
 })(window);

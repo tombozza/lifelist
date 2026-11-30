@@ -266,12 +266,16 @@ export function openUpdates(o) {
     let closed = false;
     const close = (val = null) => {
       if (closed) return; closed = true;
-      wrap.remove(); document.removeEventListener('keydown', onKey, true);
+      wrap.remove(); document.removeEventListener('keydown', onKey, true); removeEventListener('hashchange', onRoute);
       if (opener && opener.focus && document.contains(opener)) opener.focus({ preventScroll: true });
       resolveSheet(val);
     };
     const onKey = e => { if (e.key === 'Escape' && !st.busy) { e.stopPropagation(); close(st.results); } };
     document.addEventListener('keydown', onKey, true);
+    // The page changes underneath (a hash route): the sheet goes with it.
+    const at = location.hash;
+    const onRoute = () => { if (location.hash !== at && !st.busy) close(st.results); };
+    addEventListener('hashchange', onRoute);
 
     const home = aiHome({ ...o, takes, render: () => { if (!closed) render(); }, onReview: w => check(w, inboxReply(app, w)) });
     const load = () => home.load();
@@ -325,11 +329,26 @@ export function openUpdates(o) {
              <button type="button" class="mg-go" data-au="apply" ${n && !st.busy ? '' : 'disabled'}>Apply ${n} ${n === 1 ? 'change' : 'changes'}</button>`}</div>`;
     }
 
+    // One filled button at a time (RULES K2): Copy until a reply is pasted, then Check it.
+    function primaries() {
+      const check = body.querySelector('[data-au="check"]');
+      if (!check) return;
+      const next = !!st.reply.trim();
+      check.classList.toggle('mg-go', next); check.classList.toggle('mg-ghost', !next);
+      for (const b of body.querySelectorAll('[data-au="copy-app"]')) { b.classList.toggle('mg-go', !next); b.classList.toggle('mg-ghost', next); }
+    }
+
     function render() {
       const sheet = wrap.querySelector('.mg-sheet');
       const y = sheet.scrollTop;
-      body.innerHTML = st.result ? resultView() : home.html(home.pasteCard(`<textarea id="au-reply" rows="5" aria-label="Reply">${esc(st.reply)}</textarea>
-          <div class="mg-actions"><button type="button" class="mg-go" data-au="check">Check it</button></div>`));
+      // A context-only app takes no changes, so it shows no paste box (Holiday Tracker, 29 Nov 2026). A reply that
+      // fails its check says why right under the box: the error used to be set where nothing drew it (five apps).
+      const paste = o.schema.contextOnly ? '' : home.pasteCard(`<textarea id="au-reply" rows="5" aria-label="Reply">${esc(st.reply)}</textarea>
+          ${st.error ? `<p class="mg-error" role="alert">${esc(st.error)}</p>` : ''}
+          <div class="mg-actions"><button type="button" class="mg-go" data-au="check">Check it</button></div>`);
+      body.innerHTML = st.result ? resultView() : home.html(paste);
+      if (!st.result && st.error && o.schema.contextOnly) body.querySelector('.au-home')?.insertAdjacentHTML('beforeend', `<p class="mg-error" role="alert">${esc(st.error)}</p>`);
+      primaries();
       sheet.scrollTop = y;
     }
 
@@ -390,7 +409,11 @@ export function openUpdates(o) {
       if (a === 'finish') { if (st.results?.some(x => x?.ok)) load(); return goHome(); }
       if (await home.click(b)) return;
       if (a === 'dismiss') { const id = st.fromInbox?.id; if (id) await dropWaiting(id); return goHome('Dismissed. Nothing was changed.'); }
-      if (a === 'check') { st.reply = body.querySelector('#au-reply')?.value ?? ''; return check(); }
+      if (a === 'check') {
+        st.reply = body.querySelector('#au-reply')?.value ?? '';
+        if (!st.reply.trim()) { st.error = 'Paste the reply first.'; return render(); }
+        return check();
+      }
       if (a === 'back') return goHome();
       if (a === 'apply') return apply();
     });
@@ -406,7 +429,7 @@ export function openUpdates(o) {
         row.choice = t.value || undefined; row.ticked = !!row.choice; st.error = ''; return render();
       }
     });
-    wrap.addEventListener('input', e => { if (e.target.id === 'au-reply') st.reply = e.target.value; });
+    wrap.addEventListener('input', e => { if (e.target.id === 'au-reply') { st.reply = e.target.value; primaries(); } });
 
     render();
     load();
@@ -419,7 +442,7 @@ export function openUpdates(o) {
  * pasted elsewhere are waiting for this app. Same look in every app (updates-sheet.css).
  * @returns {{button: HTMLButtonElement, refresh: () => Promise<number>}}
  */
-export function mountAiButton(container, { app, open, label = 'AI', className = '' }) {
+export function mountAiButton(container, { app, open, label = 'AI', className = '', before = null }) {
   const button = document.createElement('button');
   button.type = 'button';
   // className: the app's own button classes (e.g. 'ui-btn', 'ui-btn small') so the ✨ AI button is the same size and
@@ -436,7 +459,8 @@ export function mountAiButton(container, { app, open, label = 'AI', className = 
     return n;
   };
   button.addEventListener('click', async () => { await open(); refresh(); });
-  container.append(button);
+  // before: the element to sit in front of (RULES I7: the ✨ goes left of the gear). Without it, at the end.
+  if (before && before.parentNode === container) container.insertBefore(button, before); else container.append(button);
   refresh();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
   return { button, refresh };

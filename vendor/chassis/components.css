@@ -232,15 +232,21 @@ select.ui-input {
 /* ── Cards ───────────────────────────────────────────────────────────────────── */
 .ui-card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
-  padding: var(--sp-4); box-shadow: var(--shadow-md); min-width: 0;
+  padding: var(--card-pad, var(--sp-4)); box-shadow: var(--shadow-md); min-width: 0;
 }
 .ui-card.flat { box-shadow: none; }
 .ui-card.inset { background: var(--surface-2); border-color: transparent; box-shadow: none; }
 /* A list bleeds to the card's edges. It only pulls up or down into the card's padding when it is the
    first or last thing in the card, never into a heading above it (18 Nov 2026, found by live-check). */
-.ui-card > .ui-list { margin: 0 calc(var(--sp-4) * -1); }
+.ui-card > .ui-list { margin: 0 calc(var(--card-pad, var(--sp-4)) * -1); }
+/* A card with no padding of its own: set --card-pad: 0 (or add .flush), never padding: 0, or its list overhangs by 32px
+   (HD Checklist's Settings, 29 Nov 2026). A card whose padding is zeroed by a style attribute is caught here too. */
+.ui-card.flush, .ui-card[style*="padding: 0"], .ui-card[style*="padding:0"] { --card-pad: 0px; }
+.ui-card.flush > .ui-list, .ui-card[style*="padding: 0"] > .ui-list, .ui-card[style*="padding:0"] > .ui-list { margin: 0; }
 .ui-card > .ui-list:first-child { margin-top: calc(var(--sp-2) * -1); }
 .ui-card > .ui-list:last-child { margin-bottom: calc(var(--sp-2) * -1); }
+/* Recently deleted (safety/bin-sheet.js): a long name stops at two lines, so it doesn't become a tall thin column beside its buttons. */
+.ui-bin-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 /* A card you tap (a <button>, <a> or <label>), and its states. A <label class="ui-card"> round a
    radio or tick box shows as selected when it's ticked, which makes an option card:
      <label class="ui-card check top"><input type="radio" name="tees"><span><strong>Yellow</strong><br>6,120 yards</span></label>
@@ -436,10 +442,14 @@ progress.ui-progress.bad { color: var(--danger); }
   margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: var(--r-md);
   background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg);
   min-inline-size: 200px; max-inline-size: calc(100vw - 32px);
+  /* never taller than the screen: a long menu scrolls instead of running Delete off a phone (Life Kanban, 29 Nov 2026) */
+  max-block-size: calc(100vh - 32px); max-block-size: calc(var(--vvh, 100dvh) - 32px); overflow-y: auto; overscroll-behavior: contain;
 }
-.ui-menu:popover-open { display: grid; }
+.ui-menu:popover-open { display: grid; align-content: start; }
 @supports (position-area: bottom) {
-  .ui-menu { inset: auto; margin-block: 4px; position-area: bottom span-left; position-try-fallbacks: flip-block, flip-inline; }
+  /* opens on the side with more room, and is never taller than that room */
+  .ui-menu { inset: auto; margin-block: 4px; position-area: bottom span-left; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    position-try-order: most-block-size; max-block-size: calc(100% - 8px); }
 }
 @supports not (position-area: bottom) {
   .ui-menu { inset: auto 16px max(16px, env(safe-area-inset-bottom)); margin: 0; }
@@ -465,7 +475,7 @@ progress.ui-progress.bad { color: var(--danger); }
 /* .fit: only as wide as its options, for a small picker beside a label. A count: <span class="n">3</span>. */
 .ui-seg.fit { display: inline-flex; inline-size: auto; max-inline-size: 100%; flex: none; }
 .ui-seg.fit > * { flex: none; }
-.ui-seg > * > .n { font-size: var(--text-xs); opacity: 0.7; }
+.ui-seg > * > .n { font-size: var(--text-xs); color: var(--text-2); }   /* not faded: opacity failed contrast (A2) */
 .ui-seg > [aria-selected='true'], .ui-seg > [aria-pressed='true'], .ui-seg > [aria-current] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
 .ui-seg > :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
@@ -476,13 +486,20 @@ progress.ui-progress.bad { color: var(--danger); }
 .ui-bar {
   position: sticky; top: 0; z-index: 50;
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2);
-  min-height: 52px; padding: max(var(--sp-1), env(safe-area-inset-top)) max(var(--sp-4), env(safe-area-inset-right)) var(--sp-1) max(var(--sp-4), env(safe-area-inset-left));
+  min-height: 52px; padding: max(var(--sp-2), env(safe-area-inset-top)) max(var(--sp-4), env(safe-area-inset-right)) var(--sp-1) max(var(--sp-4), env(safe-area-inset-left));
   background: color-mix(in srgb, var(--bg) 86%, transparent);
   -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px);
   border-bottom: 1px solid var(--border);
 }
 .ui-bar > .name { flex: 1 1 8em; min-width: 0; font-weight: 700; font-size: var(--text-lg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ui-bar.center > .name { text-align: center; }
+/* The save status in a top bar (save-queue.js saveStatus) never squeezes the app's name away: it stays on one line, and on a
+   phone the "Not saved yet" words go and the Retry button (named "Not saved yet: retry") carries the warning (Content Hub, 29 Nov 2026). */
+.ui-savestatus { flex-wrap: nowrap; flex: none; }
+@media (max-width: 560px) {
+  .ui-savestatus > .ui-badge { display: none; }
+  .ui-savestatus > [data-sq-retry] { color: var(--warning-text, var(--warning)); border-color: currentColor; }
+}
 
 .ui-tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
@@ -518,8 +535,10 @@ progress.ui-progress.bad { color: var(--danger); }
 .ui-sheet[open] { display: flex; }
 .ui-sheet::backdrop { background: var(--overlay); }
 .ui-sheet > header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-4) var(--sp-4) var(--sp-2) var(--sp-5); }
-.ui-sheet > header > :is(h2, h3) { flex: 1 1 10em; margin: 0; font-size: var(--text-lg); font-weight: 700; }
-.ui-sheet > .body { padding: var(--sp-2) var(--sp-5) var(--sp-4); overflow-y: auto; display: grid; gap: var(--sp-3); }
+/* basis 0: an icon and three buttons beside the title never push the × onto a row of its own at 375 (Dad HQ, 29 Nov 2026) */
+.ui-sheet > header > :is(h2, h3) { flex: 1 1 0; min-inline-size: 0; overflow-wrap: anywhere; margin: 0; font-size: var(--text-lg); font-weight: 700; }
+/* rows are as tall as their content: a clipped child (a photo, a map) in a long sheet would otherwise get 0 height (Bozza HQ, 29 Nov 2026) */
+.ui-sheet > .body { padding: var(--sp-2) var(--sp-5) var(--sp-4); overflow-y: auto; display: grid; grid-auto-rows: max-content; gap: var(--sp-3); }
 .ui-sheet > footer { padding: var(--sp-3) var(--sp-5) var(--sp-5); border-top: 1px solid var(--border); }
 /* On a phone the sheet is never taller than what you can see (--vvh, kept by theme.js) and sits on top of the keyboard
    (--kb), so its title and close button can't be pushed off the top of an iPhone (28 Nov 2026). dvh is the fallback. */
@@ -582,7 +601,7 @@ progress.ui-progress.bad { color: var(--danger); }
    "when it's worked", and Back / Take me there in the footer. The sheet keeps one height while it's open. */
 .ui-help { block-size: min(86vh, 760px); }
 .ui-help > .ui-help-top { display: grid; gap: var(--sp-3); padding: 0 var(--sp-5) var(--sp-3); }
-.ui-help > .ui-help-top .ui-chips.scroll { margin-inline: calc(var(--sp-5) * -1); padding-inline: var(--sp-5); }
+.ui-help > .ui-help-top .ui-chips.scroll { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }   /* wraps: a row that ran off at 375 gave no hint it scrolled (29 Nov 2026) */
 .ui-help > .body { flex: 1; align-content: start; }
 .ui-help > [hidden] { display: none; }
 .ui-help > footer { justify-content: space-between; }
@@ -596,7 +615,6 @@ progress.ui-progress.bad { color: var(--danger); }
 /* On a computer the topic chips wrap (no sideways scrolling with a mouse), and a guide being read sizes to
    its content instead of keeping the list's height. */
 @media (min-width: 561px) {
-  .ui-help > .ui-help-top .ui-chips.scroll { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
   .ui-help.reading { block-size: fit-content; }
 }
 @media (max-width: 560px) {
@@ -958,3 +976,22 @@ body.ui-mdragging { user-select: none; -webkit-user-select: none; cursor: grabbi
 /* <theme-switch> on a Settings screen, <theme-switch compact> in a top bar. */
 theme-switch { display: block; }
 theme-switch[compact] { display: inline-flex; }
+
+/* ── Bottom tab bar on a big screen (kept last so it wins over the phone rules above) ── */
+/* On a big screen the bottom tab bar becomes a rail down the left (RULES I7; 29 Nov 2026). An app with a .ui-shell
+   and its own .ui-rail hides the tab bar instead (below). */
+@media (min-width: 900px) {
+  .ui-tabbar {
+    top: 0; right: auto; inline-size: 96px; flex-direction: column; justify-content: flex-start; gap: var(--sp-1);
+    padding: max(var(--sp-4), env(safe-area-inset-top)) var(--sp-2) var(--sp-4) max(var(--sp-2), env(safe-area-inset-left));
+    border-top: 0; border-inline-end: 1px solid var(--border); overflow-y: auto;
+  }
+  .ui-tabbar > a, .ui-tabbar > button { flex: none; max-inline-size: none; padding: var(--sp-2) 0; border-radius: var(--r-sm); }
+  .ui-tabbar > [aria-current] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .ui-tabbar .ui-count { inset-inline-end: calc(50% - 26px); top: var(--sp-1); }
+  body:has(.ui-tabbar):not(:has(.ui-shell > .ui-rail)) { padding-inline-start: 96px; }
+  body:has(.ui-tabbar) .ui-fab { bottom: max(var(--sp-4), calc(env(safe-area-inset-bottom) + 8px)); }
+  body:has(.ui-tabbar) .ui-toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); }
+  body:has(.ui-tabbar):has(> .ui-fab:not([hidden])) .ui-toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  body:has(.ui-tabbar) .ui-actionbar { bottom: max(var(--sp-3), calc(env(safe-area-inset-bottom) + 8px)); }
+}

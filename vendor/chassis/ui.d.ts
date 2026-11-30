@@ -8,6 +8,8 @@ interface UiAskOptions<V = unknown> {
   title: string; body?: string; buttons?: UiAskButton<V>[];
   input?: { label?: string; value?: string; inputmode?: string };
   type?: string;
+  /** a column of choices (a ⋯ menu as a sheet), with or without a second line under each */
+  stack?: boolean;
 }
 interface UiPickItem { id: string | number; name: string; group?: string; sub?: string; keywords?: string }
 type MaybeAsync<T> = T | Promise<T>;
@@ -39,6 +41,8 @@ declare global {
   function uiCopy(text: string, o?: { button?: HTMLElement; done?: string; toast?: boolean }): Promise<boolean>;
   function uiShare(o: { title?: string; text?: string; url?: string; files?: File[] }): Promise<'shared' | 'downloaded' | 'copied' | null>;
   function uiDownload(name: string, data: unknown, type?: string): void;
+  function uiKeepScroll(): { restore(): void; forget(hash?: string): void };
+  function uiCloseOnRoute<T extends HTMLDialogElement | null | undefined>(dialog: T): T;
   function uiPick(o: {
     title?: string; label?: string; items: UiPickItem[]; current?: string | number | null; extras?: UiPickItem[];
     add?: (name: string, stepId?: string | number) => Promise<string | number>; addHint?: string; back?: boolean;

@@ -98,7 +98,11 @@
     const groupOf = (id) => data().find((gr) => String(gr.id) === String(id));
     const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     const canMoveGroups = () => grouped && o.move && (data().length > 1 || o.addGroup);
-    const canPick = () => o.select && (o.remove || canMoveGroups() || (o.actions || []).length);
+    // Select only once there are two things to pick (House Book's empty Guides showed Select over "No guides yet", 29 Nov 2026)
+    const canPick = () => o.select && allItems().length > 1 && (o.remove || canMoveGroups() || (o.actions || []).length);
+    // Select sits with the list it acts on, not on a line of its own above it (29 Nov 2026): in the first group's heading,
+    // or beside "Add …" under a list with no groups.
+    const selectBtn = () => `<button type="button" class="ui-btn quiet small" data-select>${icon('list-check')}<span>Select</span></button>`;
 
     // ── Drawing ─────────────────────────────────────────────────────────────────
     function rowHTML(it, gr) {
@@ -119,10 +123,11 @@
       return !!(o.open || (o.rename && !it.noRename) || canMoveGroups() || o.order || (o.remove && !it.fixed) || (o.actions || []).length);
     }
     function addHTML(gr) {
-      if (!o.add || gr.noAdd) return '';
+      const sel = !grouped && canPick() && !st.selecting ? selectBtn() : '';
+      if (!o.add || gr.noAdd) return sel ? `<div class="ui-actions end ui-mtools">${sel}</div>` : '';
       const gid = esc(gr.id);
       if (st.addOpen !== String(gr.id)) {
-        return `<div class="ui-actions"><button type="button" class="ui-btn quiet small" data-addopen="${gid}">${icon('plus')}<span>Add ${esc(o.noun)}</span></button></div>`;
+        return `<div class="ui-actions ui-mtools"><button type="button" class="ui-btn quiet small" data-addopen="${gid}">${icon('plus')}<span>Add ${esc(o.noun)}</span></button>${sel ? `<span class="ui-spacer"></span>${sel}` : ''}</div>`;
       }
       return `<form class="ui-madd" data-addform="${gid}">
           <div class="ui-actions"><label class="ui-field"><span>New ${esc(o.noun)}${grouped ? ` in ${esc(gr.name)}` : ''}</span>
@@ -144,13 +149,12 @@
         ? `<button type="button" class="ui-btn quiet icon small" data-gmenu="${esc(gr.id)}" aria-label="More for ${name}">${icon('dots') || '…'}</button>` : '';
       return `<section class="ui-stack ui-mgroup" data-g="${esc(gr.id)}">
           <div class="ui-head ui-mhead" data-drop="${esc(gr.id)}"><h3 class="ui-label">${name} <span class="ui-mcount">${items.length}</span></h3>
-            <span class="ui-spacer"></span>${ggrip}${gmenu}</div>
+            <span class="ui-spacer"></span>${canPick() && !st.selecting && String(gr.id) === String((data()[0] || {}).id) ? selectBtn() : ''}${ggrip}${gmenu}</div>
           ${list}${st.selecting ? '' : addHTML(gr)}</section>`;
     }
     function html() {
       const groups = data();
-      const tools = canPick() && !st.selecting
-        ? `<div class="ui-actions end ui-mtools"><button type="button" class="ui-btn quiet small" data-select>${icon('list-check')}<span>Select</span></button></div>` : '';
+      const tools = '';
       const addGroup = grouped && o.addGroup && !st.selecting
         ? `<div class="ui-actions"><button type="button" class="ui-btn" data-addgroup>${icon('plus')}<span>New ${esc(o.groupNoun)}</span></button></div>` : '';
       const n = st.sel.size;
@@ -290,11 +294,11 @@
       let moveTo = null, loose = false;
       if (n) {
         const buttons = [];
-        if (o.move && data().length > 1) buttons.push({ label: 'Move them to…', sub: `Pick another ${o.groupNoun} first`, value: 'move' });
-        if (o.loose) buttons.push({ label: o.loose.label || `Keep the ${nouns}`, sub: o.loose.sub || `They stay, in no ${o.groupNoun}`, value: 'loose' });
-        if (o.remove) buttons.push({ label: `Delete them too`, sub: `The ${nouns} go as well`, value: 'delete', danger: true });
+        if (o.move && data().length > 1) buttons.push({ label: `Move the ${nouns} to…`, value: 'move' });
+        if (o.loose) buttons.push({ label: o.loose.label || `Keep the ${nouns}, in no ${o.groupNoun}`, sub: o.loose.sub, value: 'loose' });
+        if (o.remove) buttons.push({ label: `Delete the ${nouns} too`, value: 'delete', danger: true });
         buttons.push({ label: `Keep ${gr.name}`, value: null });
-        const v = await g.uiAsk({ title: `Delete ${gr.name}?`, body: `It has ${count(n, o.noun, nouns)} in it.`, buttons });
+        const v = await g.uiAsk({ title: `Delete ${gr.name}?`, body: `It has ${count(n, o.noun, nouns)} in it.`, buttons, stack: true });
         if (!v) return;
         loose = v === 'loose';
         if (v === 'move') { moveTo = await pickGroup(`Move ${count(n, o.noun, nouns)} to`, null, gr.id); if (moveTo == null) return; }
@@ -308,21 +312,21 @@
       const x = find(id); if (!x) return;
       const { it, gr } = x, list = gr.items || [], i = list.indexOf(it);
       const b = [];
-      if (o.open) b.push({ label: 'Open', sub: 'See and change everything about it', value: 'open' });
-      if (o.rename && !it.noRename) b.push({ label: 'Rename', sub: 'Change its name', value: 'rename' });
-      if (canMoveGroups()) b.push({ label: 'Move to…', sub: `Another ${o.groupNoun}`, value: 'moveto' });
+      if (o.open) b.push({ label: 'Open', value: 'open' });
+      if (o.rename && !it.noRename) b.push({ label: 'Rename', value: 'rename' });
+      if (canMoveGroups()) b.push({ label: 'Move to…', value: 'moveto' });
       if (o.order && list.length > 1) {
         if (i > 0) b.push({ label: 'Move up', value: 'up' });
         if (i < list.length - 1) b.push({ label: 'Move down', value: 'down' });
         if (i > 1) b.push({ label: 'Move to the top', value: 'top' });
       }
       (o.actions || []).forEach((a, k) => { if (!a.when || a.when(it)) b.push({ label: a.label, sub: a.sub, value: 'act' + k }); });
-      if (o.remove && !it.fixed) b.push({ label: 'Delete', sub: o.permanent ? 'For good' : 'You can undo it straight after', value: 'delete', danger: true });
+      if (o.remove && !it.fixed) b.push({ label: o.permanent ? 'Delete for good' : 'Delete', value: 'delete', danger: true });
       // say why, so a missing Rename or Delete isn't a mystery (fixedWhy, like a group's)
       if (it.fixedWhy && ((o.remove && it.fixed) || (o.rename && it.noRename))) b.push({ label: o.remove && it.fixed ? (o.rename && it.noRename ? 'Can’t be renamed or deleted' : 'Can’t be deleted') : 'Can’t be renamed', sub: it.fixedWhy, value: null });
       if (!b.length) return;
-      b.forEach((x2) => { if (!x2.sub) x2.sub = ' '; });
-      const v = await g.uiAsk({ title: it.name, buttons: b });
+      // a row of plain choices, no explaining line under each (RULES W2, 29 Nov 2026); a "Can't be…" choice keeps its reason
+      const v = await g.uiAsk({ title: it.name, buttons: b, stack: true });
       if (!v) return;
       if (v === 'open') o.open(it);
       else if (v === 'rename') rename(it);
@@ -336,15 +340,15 @@
     async function groupMenu(id) {
       const gr = groupOf(id); if (!gr) return;
       const list = data(), i = list.findIndex((x) => String(x.id) === String(gr.id)), b = [];   // by id: groups() may build new objects each call
-      if (o.renameGroup && !gr.noRename) b.push({ label: 'Rename', sub: 'Change its name', value: 'rename' });
+      if (o.renameGroup && !gr.noRename) b.push({ label: 'Rename', value: 'rename' });
       if (o.groupOrder && o.moveGroup && list.length > 1) {
-        if (i > 0) b.push({ label: 'Move up', sub: ' ', value: 'up' });
-        if (i < list.length - 1) b.push({ label: 'Move down', sub: ' ', value: 'down' });
-        if (i > 1) b.push({ label: 'Move to the top', sub: ' ', value: 'top' });
+        if (i > 0) b.push({ label: 'Move up', value: 'up' });
+        if (i < list.length - 1) b.push({ label: 'Move down', value: 'down' });
+        if (i > 1) b.push({ label: 'Move to the top', value: 'top' });
       }
-      if (o.removeGroup && !gr.fixed) b.push({ label: 'Delete', sub: (gr.items || []).length ? `You choose where its ${nouns} go` : 'It’s empty', value: 'delete', danger: true });
+      if (o.removeGroup && !gr.fixed) b.push({ label: 'Delete', value: 'delete', danger: true });
       if (gr.fixed && o.removeGroup) b.push({ label: gr.noRename ? 'Can’t be renamed or deleted' : 'Can’t be deleted', sub: gr.fixedWhy || (gr.noRename ? 'The app needs this one as it is.' : 'The app needs this one. You can rename it.'), value: null });
-      const v = await g.uiAsk({ title: gr.name, buttons: b });
+      const v = await g.uiAsk({ title: gr.name, buttons: b, stack: true });
       if (v === 'rename') renameGroup(gr);
       else if (v === 'up') stepGroup(id, -1);
       else if (v === 'down') stepGroup(id, 1);
@@ -566,6 +570,7 @@
       d.addEventListener('close', finish);
       d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-done]')) finish(); });
       d.showModal();
+      if (g.uiCloseOnRoute) g.uiCloseOnRoute(d);   // the page changes underneath: the sheet closes
       d.querySelector('[data-done]').focus();
     });
   };

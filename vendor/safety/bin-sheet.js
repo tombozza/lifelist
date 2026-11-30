@@ -26,6 +26,34 @@ import { binAge, countWords } from './bin.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const icon = (name) => (typeof window !== 'undefined' && typeof window.uiIcon === 'function' ? window.uiIcon(name) : '');
+// A date in a label ("Prestbury, 12 Oct 2026") says no year when it's this year (RULES W: dates in words; Golf, 29 Nov 2026).
+const thisYear = String(new Date().getFullYear());
+const shown = (s) => String(s ?? '').replace(/\b(\d{1,2} [A-Z][a-z]{2,8}),? (\d{4})\b/g, (m, d, y) => (y === thisYear ? d : m));
+
+// Its own yes/no sheet when the app hasn't loaded chassis ui.js: the browser's confirm() can be swallowed by a home-screen
+// app, and "Delete for good" then did nothing at all (Content Hub, Holiday Tracker, Lore, Swipefy, Golf, 29 Nov 2026).
+function askSure({ title, body, ok, cancel }) {
+  if (typeof globalThis.uiConfirm === 'function') return globalThis.uiConfirm({ title, body, ok, cancel, danger: true });
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'ui-sheet ui-ask';
+    d.setAttribute('aria-labelledby', 'bin-ask-t');
+    d.innerHTML = `<header><h2 id="bin-ask-t">${esc(title)}</h2><button type="button" class="ui-btn quiet icon small" data-x aria-label="Close">${icon('x') || '✕'}</button></header>
+      <div class="body"><p>${esc(body)}</p></div>
+      <footer class="ui-actions end"><button type="button" class="ui-btn" data-no>${esc(cancel)}</button><button type="button" class="ui-btn danger" data-yes>${esc(ok)}</button></footer>`;
+    let answered = false;
+    const finish = (v) => { if (answered) return; answered = true; if (d.open) d.close(); d.remove(); resolve(v); };
+    d.addEventListener('cancel', (e) => { e.preventDefault(); finish(false); });
+    d.addEventListener('click', (e) => {
+      if (e.target === d || e.target.closest('[data-x], [data-no]')) return finish(false);
+      if (e.target.closest('[data-yes]')) finish(true);
+    });
+    document.body.append(d);
+    d.showModal();
+    d.querySelector('[data-no]').focus();
+  });
+}
+
 const fail = (e) => (e && e.message && !/fetch|network|load failed/i.test(e.message) ? e.message : "Couldn't reach the app. Check your connection and try again.");
 
 function sheet(title) {
@@ -44,6 +72,11 @@ function sheet(title) {
   });
   d.querySelector('[data-x]').addEventListener('click', () => d.close());
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });   // tap outside
+  // the page changes underneath (a hash route): the sheet goes too, instead of sitting over the wrong page (29 Nov 2026)
+  const at = location.hash;
+  const onRoute = () => { if (location.hash !== at && d.open) d.close(); };
+  addEventListener('hashchange', onRoute);
+  d.addEventListener('close', () => removeEventListener('hashchange', onRoute), { once: true });
   d.showModal();
   return { d, body: d.querySelector('.body'), done };
 }
@@ -63,10 +96,12 @@ export async function openBin({ title = 'Recently deleted', load, restore, forge
       const age = binAge(e);
       const kind = kinds[e.kind] ?? (e.kind ? e.kind[0].toUpperCase() + e.kind.slice(1) : '');
       const busy = st.busy === e.id;
-      return `<li class="ui-row"><span class="main"><span>${esc(e.label || kind)}</span>
+      const name = shown(e.label || kind);
+      // each button says which thing it acts on (RULES A1); a long name stops at two lines instead of a tall thin column
+      return `<li class="ui-row"><span class="main"><span class="ui-bin-name">${esc(name)}</span>
         <span class="sub">${esc(kind)}${kind ? ' · ' : ''}deleted ${esc(age.ago)} · ${esc(age.left)}</span></span>
-        ${forget ? `<button type="button" class="ui-btn quiet icon small" data-forget="${esc(e.id)}" aria-label="Delete for good" title="Delete for good" ${st.busy ? 'disabled' : ''}>${icon('trash') || '×'}</button>` : ''}
-        <button type="button" class="ui-btn small" data-restore="${esc(e.id)}" ${st.busy ? 'disabled' : ''}>${busy ? 'Restoring…' : 'Restore'}</button></li>`;
+        ${forget ? `<button type="button" class="ui-btn quiet icon small" data-forget="${esc(e.id)}" aria-label="Delete ${esc(name)} for good" title="Delete for good" ${st.busy ? 'disabled' : ''}>${icon('trash') || '×'}</button>` : ''}
+        <button type="button" class="ui-btn small" data-restore="${esc(e.id)}" aria-label="Restore ${esc(name)}" ${st.busy ? 'disabled' : ''}>${busy ? 'Restoring…' : 'Restore'}</button></li>`;
     }).join('')}</ul>`;
   };
   const refresh = async () => {
@@ -80,11 +115,8 @@ export async function openBin({ title = 'Recently deleted', load, restore, forge
     const e = st.list.find((x) => String(x.id) === id);
     if (!e) return;
     if (f) {
-      const name = e.label || e.kind;
-      // The shared sheet when the app loads chassis ui.js (RULES K5); the browser's box only where it doesn't.
-      const sure = typeof globalThis.uiConfirm === 'function'
-        ? await globalThis.uiConfirm({ title: `Delete "${name}" for good?`, body: 'It can\'t be brought back.', ok: 'Delete for good', cancel: 'Keep it', danger: true })
-        : confirm(`Delete "${name}" for good? It can't be brought back.`);
+      const name = shown(e.label || e.kind);
+      const sure = await askSure({ title: `Delete "${name}" for good?`, body: 'It can\'t be brought back.', ok: 'Delete for good', cancel: 'Keep it' });
       if (!sure) return;
     }
     st.busy = id; st.error = ''; st.note = ''; draw();
@@ -92,7 +124,7 @@ export async function openBin({ title = 'Recently deleted', load, restore, forge
       const res = await (r ? restore(e) : forget(e));
       if (res && res.error) throw new Error(res.error);
       st.list = st.list.filter((x) => x !== e);
-      if (r) { st.restored++; st.note = `Restored: ${e.label || e.kind}.`; }
+      if (r) { st.restored++; st.note = `Restored: ${shown(e.label || e.kind)}.`; }
     } catch (err) { st.error = fail(err); }
     st.busy = null; draw();
   });
@@ -113,7 +145,7 @@ export async function openRestore({ title = 'Restore from a backup', read, plan,
     if (st.step === 'pick') {
       // no explaining lines (RULES W2, found by the screen check's explore pass, 28 Nov 2026): the next step shows what
       // it would add before anything changes, and the app's Help says that a restore only ever adds
-      body.innerHTML = `${err}<div class="ui-actions"><label class="ui-btn primary">${icon('upload')}Choose backup file<input type="file" accept="${esc(accept)}" hidden data-file></label></div>`;
+      body.innerHTML = `${err}<div class="ui-actions"><button type="button" class="ui-btn primary" data-pick>${icon('upload')}Choose backup file</button><input type="file" accept="${esc(accept)}" hidden data-file></div>`;
     } else if (st.step === 'plan') {
       const n = total();
       body.innerHTML = n
@@ -140,6 +172,8 @@ export async function openRestore({ title = 'Restore from a backup', read, plan,
     draw();
   });
   body.addEventListener('click', async (ev) => {
+    // a button, not a <label> round a hidden input: a label can't take keyboard focus (Emojsaic, 29 Nov 2026)
+    if (ev.target.closest('[data-pick]')) { body.querySelector('[data-file]')?.click(); return; }
     if (ev.target.closest('[data-back]')) { st.step = 'pick'; st.plan = null; st.error = ''; draw(); return; }
     if (ev.target.closest('[data-close]')) { body.closest('dialog').close(); return; }
     if (!ev.target.closest('[data-apply]') || st.busy) return;
