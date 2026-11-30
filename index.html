@@ -629,7 +629,7 @@
         <div class="ui-card flat list-box"><div id="snooze-options" class="ui-list"></div></div>
         <label class="ui-field">
             <span>Or pick a date</span>
-            <input type="date" id="snooze-date" class="ui-input">
+            <input type="date" id="snooze-date" class="ui-input" data-nochips>
         </label>
     </div>
 </dialog>
@@ -657,6 +657,8 @@
 
 <script src="vendor/chassis/icons.js"></script>
 <script src="vendor/chassis/ui.js"></script>
+<!-- a drop-down of more than 8 (sub-themes) opens the shared search-and-pick sheet (RULES C3, 30 Nov 2026) -->
+<script src="vendor/chassis/picker.js"></script>
 <script src="vendor/chassis/pattern.js"></script>
 <script src="vendor/fuzzy.js"></script>
 <script src="app.js"></script>
