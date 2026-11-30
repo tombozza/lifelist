@@ -554,7 +554,7 @@
       d.className = 'ui-sheet page wide';
       d.setAttribute('aria-labelledby', id);
       d.innerHTML = `<header><h2 id="${id}">${esc(o.title || 'Organise')}</h2>
-          <button type="button" class="ui-btn primary small" data-done>Done</button></header>
+          <button type="button" class="ui-btn small" data-done>Done</button></header>
         <div class="body"><div data-list></div></div>`;
       doc.body.append(d);
       const list = uiManage(d.querySelector('[data-list]'), o);

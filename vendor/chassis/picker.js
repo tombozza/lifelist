@@ -490,7 +490,7 @@
     if (!root || !root.querySelectorAll) return;
     for (const sel of root.querySelectorAll('select:not([multiple]):not([data-native]):not([data-ui-picked])')) {
       if (sel.options.length <= LONG && !sel.hasAttribute('data-pick')) continue;
-      if (isReact(sel) || sel.closest('.mg-scrim, .ui-pick, [data-native]')) continue;
+      if (isReact(sel) || sel.closest('.ui-pick, [data-native]')) continue;
       uiPickSelect(sel);
     }
   }

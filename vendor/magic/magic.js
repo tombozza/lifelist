@@ -124,7 +124,8 @@ export function openMagic(o) {
       if (st.result !== undefined && st.fromRun && o.preview && !st.asking) { st.asking = true; return render(); }
       close();
     };
-    const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); if (st.asking) { st.asking = false; render(); } else leave(); } };
+    // Esc in a picker opened over the sheet (a long choice list) closes only the picker.
+    const onKey = e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { e.stopPropagation(); if (st.asking) { st.asking = false; render(); } else leave(); } };
     document.addEventListener('keydown', onKey, true);
     // The page changes underneath (a hash route): the sheet goes with it.
     const at = location.hash;
