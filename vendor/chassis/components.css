@@ -989,7 +989,9 @@ theme-switch[compact] { display: inline-flex; }
   .ui-tabbar > a, .ui-tabbar > button { flex: none; max-inline-size: none; padding: var(--sp-2) 0; border-radius: var(--r-sm); }
   .ui-tabbar > [aria-current] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
   .ui-tabbar .ui-count { inset-inline-end: calc(50% - 26px); top: var(--sp-1); }
-  body:has(.ui-tabbar):not(:has(.ui-shell > .ui-rail)) { padding-inline-start: 96px; }
+  /* --ui-rail-w: how much the rail takes, for a page that breaks out of its column with 100vw (subtract it) */
+  :root:has(.ui-tabbar):not(:has(.ui-shell > .ui-rail)) { --ui-rail-w: 96px; }
+  body:has(.ui-tabbar):not(:has(.ui-shell > .ui-rail)) { padding-inline-start: var(--ui-rail-w); }
   body:has(.ui-tabbar) .ui-fab { bottom: max(var(--sp-4), calc(env(safe-area-inset-bottom) + 8px)); }
   body:has(.ui-tabbar) .ui-toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); }
   body:has(.ui-tabbar):has(> .ui-fab:not([hidden])) .ui-toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
