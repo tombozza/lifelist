@@ -397,6 +397,7 @@ function setSwatchColor(prefix, color) {
         custom.title = 'Custom colour';
         const input = document.createElement('input');
         input.type = 'color';
+        input.className = 'pick-over';
         input.setAttribute('aria-label', 'Custom colour');
         ['input', 'change'].forEach(ev => input.addEventListener(ev, () => setSwatchColor(prefix, input.value)));
         custom.appendChild(input);
@@ -2626,6 +2627,7 @@ function todoRow(task, where, list) {
         const date = document.createElement('input');
         date.type = 'date';
         date.min = today;
+        date.className = 'pick-over';
         date.setAttribute('aria-label', 'Pick a day');
         date.dataset.nochips = '';   // it's hidden under the Pick day pill: no quick-date chips (Today/Tomorrow are its neighbours)
         date.addEventListener('click', e => { e.stopPropagation(); try { date.showPicker(); } catch (err) {} });

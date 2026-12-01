@@ -116,7 +116,7 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
     background: linear-gradient(180deg, color-mix(in srgb, var(--spot) 12%, var(--surface)), var(--surface) 55%);
 }
 .board-card.spotlight .board-card-title { font-weight:600; }
-.ctx-spotlight { color: color-mix(in srgb, var(--spot) 45%, var(--text)) !important; font-weight:600; }
+.ui-menu > .ctx-spotlight { color: color-mix(in srgb, var(--spot) 45%, var(--text)); }   /* beats the menu's own row colour, as .ui-menu > .danger does */
 
 /* ---- Bits inside the shared badges ---- */
 .chip-progress-bar { display:inline-block; width:26px; height:3px; border-radius:2px; background: var(--border-strong); overflow:hidden; }
@@ -298,7 +298,7 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
 /* A native date or colour input laid invisibly over its button, so a tap opens the
    browser's own picker (Today's "Pick a day", the Custom colour swatch) */
 .todo-pick, .swatch-custom { position:relative; overflow:hidden; }
-:is(.todo-pick, .swatch-custom) input {
+:is(.todo-pick, .swatch-custom) > .pick-over {
     position:absolute; inset:0; width:100%; height:100%; opacity:0;
     border:none; padding:0; margin:0; cursor:pointer;
 }
@@ -358,7 +358,7 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
 
 /* ---- The task window: every part in its own folding section (layout E,
    Tom 11 Nov 2026; the A/B/old trial layouts were deleted 25 Nov 2026) ---- */
-#task-modal .lay-hide { display:none !important; }
+#task-modal .lay-hide { display:none; }   /* an id and a class: beats every other display in the window */
 #task-modal.lay-e .field-label { display:none; }
 #task-modal.lay-e .field { flex-direction:column; align-items:stretch; gap:var(--sp-2); }
 .lay-prop { min-height:44px; padding:var(--sp-2) var(--sp-1); }
