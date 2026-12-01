@@ -115,7 +115,7 @@ input[type='checkbox']:disabled,
 input[type='radio']:disabled { opacity: 0.45; cursor: default; }
 
 /* Sliders use the browser's own, in the app's colour. */
-input[type='range'] { accent-color: var(--accent, #3b82f6); }
+input[type='range'] { accent-color: var(--accent, #3b82f6); min-height: 24px; }   /* the track is 16px; 24px to grab (1 Dec 2026, Swipefy's Settings sliders) */
 
 /* A control and its words. */
 label.check {

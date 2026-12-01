@@ -10,7 +10,7 @@
   --mg-on-accent: var(--text-on-accent, #fff);
   /* Links in the sheet. An app whose accent is too dark to read as text in dark mode sets
      --magic-ink to its text shade (Finance Centre: --accent-ink; 16 Nov 2026). */
-  --mg-ink: var(--magic-ink, var(--mg-accent));
+  --mg-ink: var(--magic-ink, color-mix(in srgb, var(--mg-accent) 70%, var(--text, #1c1d21)));   /* leaned toward the text: Content Hub's coral read 3.1:1 (1 Dec 2026) */
 }
 .mg-scrim {
   --mg-surface: var(--surface, var(--card, #fff));

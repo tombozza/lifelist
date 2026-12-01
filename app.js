@@ -425,8 +425,10 @@ function sheetOpen(id) { const d = document.getElementById(id); return !!(d && d
 // that colour as its --accent, so aria-pressed / .accent paint with it.
 function tintChip(el, color) {
     if (!color) return el;
-    el.style.setProperty('--accent', color);
-    el.style.setProperty('--text-on-accent', contrastText(color));
+    // a mid colour (Work's blue) reads under 4.5:1 with white and with black: fill it a little deeper (1 Dec 2026)
+    const fill = bestContrast(color) < 4.5 ? deepenFor(color) : color;
+    el.style.setProperty('--accent', fill);
+    el.style.setProperty('--text-on-accent', contrastText(fill));
     return el;
 }
 function chipBtn(label, pressed) {
@@ -934,6 +936,24 @@ function themeColor(id) { const t = getTheme(id); return t ? t.color : '#8e8e93'
 // Pick black or white text for legibility on a given background colour: whichever has the
 // higher WCAG contrast. (16 Nov 2026: the old "perceived brightness > 0.6" rule put white on
 // Garden green and House blue, 2.2:1 and 2.5:1.)
+function bestContrast(hex) {
+    if (!hex || hex[0] !== '#' || hex.length < 7) return 21;
+    const lin = i => { const v = parseInt(hex.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    const L = 0.2126 * lin(1) + 0.7152 * lin(3) + 0.0722 * lin(5);
+    return Math.max(1.05 / (L + 0.05), (L + 0.05) / (0.0137 + 0.05));
+}
+// the colour darkened just enough for white words to read 4.6:1
+function deepenFor(hex) {
+    for (let k = 0.95; k > 0.3; k -= 0.05) {
+        const d = '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.substr(i, 2), 16) * k).toString(16).padStart(2, '0')).join('');
+        if (1.05 / (luminance(d) + 0.05) >= 4.6) return d;
+    }
+    return hex;
+}
+function luminance(hex) {
+    const lin = i => { const v = parseInt(hex.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * lin(1) + 0.7152 * lin(3) + 0.0722 * lin(5);
+}
 function contrastText(hex) {
     if (!hex || hex[0] !== '#' || hex.length < 7) return '#fff';
     const lin = i => { const v = parseInt(hex.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };

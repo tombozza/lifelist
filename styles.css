@@ -121,7 +121,7 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
 /* ---- Bits inside the shared badges ---- */
 .chip-progress-bar { display:inline-block; width:26px; height:3px; border-radius:2px; background: var(--border-strong); overflow:hidden; }
 .chip-progress-bar > span { display:block; height:100%; background: currentColor; border-radius:2px; }
-.chip-link { max-width:150px; overflow:hidden; text-overflow:ellipsis; text-decoration:none; cursor:pointer; }
+.chip-link { max-width:150px; min-height:24px; overflow:hidden; text-overflow:ellipsis; text-decoration:none; cursor:pointer; }   /* 24px to tap (1 Dec 2026) */
 .chip-link svg { flex-shrink:0; }
 .chip-parent { max-width:140px; overflow:hidden; text-overflow:ellipsis; }
 
