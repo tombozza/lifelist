@@ -451,13 +451,11 @@ function todayStr() { return toDateStr(new Date()); }
 
 function formatDateShort(s) {
     if (!s) return '';
-    const d = new Date(s + 'T00:00:00');
-    return d.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
+    return uiDate.day(s);
 }
 function formatDateFull(s) {
     if (!s) return '';
-    const d = new Date(s + 'T00:00:00');
-    return d.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+    return uiDate.day(s, { year: true });
 }
 
 function addDays(s, n) {
@@ -517,7 +515,7 @@ function progressChipEl(task) {
     if (!p) return null;
     const el = document.createElement('span');
     el.className = 'ui-badge chip-progress' + (p.done === p.total ? ' good' : '');
-    el.innerHTML = `<span class="chip-progress-bar"><span style="width:${p.pct}%"></span></span>${p.pct}%`;
+    el.innerHTML = `<span class="chip-progress-bar"><span style="--pct:${p.pct}%"></span></span>${p.pct}%`;
     el.title = `${p.done} of ${p.total} sub-tasks done`;
     return el;
 }
@@ -2357,7 +2355,7 @@ function dayLabel(day) {
     if (day === today) return 'Today';
     if (day === addDays(today, 1)) return 'Tomorrow';
     if (day === addDays(today, -1)) return 'Yesterday';
-    return new Date(day + 'T00:00:00').toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' });
+    return uiDate.day(day, { weekday: true });
 }
 
 // Unfinished work from a past day moves onto today, at the top (it's the
@@ -2531,7 +2529,7 @@ function todoBtn(label, cls, fn, title, icon) {
 function longDay(day) {
     const l = dayLabel(day);
     if (/^(Today|Tomorrow|Yesterday)$/.test(l)) return l.toLowerCase();
-    return new Date(day + 'T00:00:00').toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'short' });
+    return uiDate.day(day, { weekday: true });
 }
 function shortDay(day) { return dayLabel(day).replace(/ \d+ \w+$/, ''); }
 
@@ -2750,9 +2748,9 @@ function renderToday() {
     const date = document.createElement('div');
     date.className = 'today-date';
     date.innerHTML = '<h2 class="ui-title today-date-big"></h2><p class="ui-sub today-date-small"></p>';
-    date.firstChild.textContent = d.toLocaleDateString('en-GB', { weekday:'long' });
+    date.firstChild.textContent = uiDate.long(d).split(' ')[0];
     const rel = dayLabel(day);
-    date.lastChild.textContent = d.toLocaleDateString('en-GB', { day:'numeric', month:'long' }) +
+    date.lastChild.textContent = uiDate.day(d) +
         (/^(Today|Tomorrow|Yesterday)$/.test(rel) && rel !== 'Today' ? ' · ' + rel : '');
     if (day !== today) date.lastChild.appendChild(todoBtn('Back to today', 'ui-btn quiet small today-jump', () => goTo(today)));
     top.appendChild(date);
@@ -3109,22 +3107,21 @@ function recoveredTagFixer(cat, tags) {
         actions.appendChild(save);
 
         if (targets.length) {
-            const sel = document.createElement('select');
-            sel.className = 'ui-input';
-            sel.innerHTML = '<option value="">Merge into\u2026</option>';
-            [...targets].sort((a,b) => a.name.localeCompare(b.name)).forEach(t => {
-                const o = document.createElement('option');
-                o.value = t.id; o.textContent = t.name;
-                sel.appendChild(o);
-            });
-            sel.addEventListener('change', async () => {
-                if (!sel.value) return;
-                const to = targets.find(t => t.id === sel.value);
+            // The person's own tags: the shared search-and-pick sheet, not a drop-down (RULES C3).
+            const merge = document.createElement('button');
+            merge.type = 'button';
+            merge.className = 'ui-btn';
+            merge.textContent = 'Merge into\u2026';
+            merge.addEventListener('click', async () => {
+                const items = [...targets].sort((a,b) => a.name.localeCompare(b.name)).map(t => ({ id: t.id, name: t.name }));
+                const picked = await uiPick({ title: 'Merge into', label: 'Find a tag', items });
+                const to = picked && targets.find(t => t.id === picked.id);
+                if (!to) return;
                 if (await uiConfirm({ title: `Merge into "${to.name}"?`, body: `${titles.length} task${titles.length === 1 ? '' : 's'} move onto "${to.name}", and this tag goes.`, ok: 'Merge', danger: false })) {
-                    mergeTag(cat.id, tag.id, sel.value);
-                } else { sel.value = ''; }
+                    mergeTag(cat.id, tag.id, to.id);
+                }
             });
-            actions.appendChild(sel);
+            actions.appendChild(merge);
         }
 
         row.appendChild(actions);
@@ -3343,7 +3340,7 @@ function trimArchiveCard() {
     card.innerHTML = `<div class="ui-stack">
         <h3 class="ui-h2">Trim archive</h3>
         <label class="ui-field"><span>Remove tasks finished more than</span>
-            <select class="ui-input" id="trim-months">
+            <select data-fixed class="ui-input" id="trim-months">
                 <option value="12">12 months ago</option>
                 <option value="6">6 months ago</option>
                 <option value="3">3 months ago</option>
@@ -4750,7 +4747,7 @@ function renderSubtaskEditor() {
         const done = modalSubtasks.filter(st => st.done).length;
         const pct = Math.round((done / modalSubtasks.length) * 100);
         bar.style.display = '';
-        bar.innerHTML = `<span class="subtask-progress-bar"><span style="width:${pct}%"></span></span><span class="ui-hint">${done}/${modalSubtasks.length} &middot; ${pct}%</span>`;
+        bar.innerHTML = `<span class="subtask-progress-bar"><span style="--pct:${pct}%"></span></span><span class="ui-hint">${done}/${modalSubtasks.length} &middot; ${pct}%</span>`;
     } else {
         bar.style.display = 'none';
     }
@@ -6289,7 +6286,7 @@ const syncStatus = { lastOkAt: 0, pullError: '', pushError: '', bytes: 0, cloudB
 // Polling stops while the app is in the background, so "stale" only counts time spent on screen
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncStatus.visibleSince = Date.now(); });
 
-function hhmm(ts) { return new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+function hhmm(ts) { return uiDate.time(ts); }
 
 function syncState() {
     const big = Math.max(syncStatus.bytes, syncStatus.cloudBytes) > ARCHIVE_WARN_BYTES;
@@ -6543,3 +6540,15 @@ if ('serviceWorker' in navigator) {
         reg.update();
     }).catch(() => {});
 }
+
+// The repeat counts are the shared stepper (RULES C4): − and + nudge the number in the box, within its data-min and
+// data-max, and the box still takes a typed number.
+document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.ui-stepper > button[data-step]');
+    const input = b && b.parentElement.querySelector('input');
+    if (!input) return;
+    const min = Number(input.dataset.min || 1), max = Number(input.dataset.max || 999);
+    input.value = String(Math.min(max, Math.max(min, (parseInt(input.value, 10) || min) + Number(b.dataset.step))));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+});

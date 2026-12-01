@@ -120,7 +120,7 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
 
 /* ---- Bits inside the shared badges ---- */
 .chip-progress-bar { display:inline-block; width:26px; height:3px; border-radius:2px; background: var(--border-strong); overflow:hidden; }
-.chip-progress-bar > span { display:block; height:100%; background: currentColor; border-radius:2px; }
+.chip-progress-bar > span { display:block; inline-size: var(--pct, 0%); height:100%; background: currentColor; border-radius:2px; }
 .chip-link { max-width:150px; min-height:24px; overflow:hidden; text-overflow:ellipsis; text-decoration:none; cursor:pointer; }   /* 24px to tap (1 Dec 2026) */
 .chip-link svg { flex-shrink:0; }
 .chip-parent { max-width:140px; overflow:hidden; text-overflow:ellipsis; }
@@ -236,12 +236,11 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
 .prio-minimal { --accent: var(--p-min); }
 .recurring-config { margin: 0 0 var(--sp-2) 104px; }
 .inline-row { display:flex; align-items:center; gap: var(--sp-2); flex-wrap:wrap; font-size: var(--text-sm); color: var(--text-2); }
-.num-input { inline-size:80px; }
 .inline-select { inline-size:auto; }
 .recur-today { padding-top: var(--sp-3); border-top:1px solid var(--border); font-size: var(--text-sm); }
 .subtask-progress { display:flex; align-items:center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .subtask-progress-bar { flex:1; height:5px; border-radius:3px; background: var(--surface-2); overflow:hidden; }
-.subtask-progress-bar > span { display:block; height:100%; background: var(--accent); border-radius:3px; transition:width 0.2s; }
+.subtask-progress-bar > span { display:block; inline-size: var(--pct, 0%); height:100%; background: var(--accent); border-radius:3px; transition:inline-size 0.2s; }
 .subtask-list { display:grid; gap: var(--sp-1); }
 .subtask-row { display:flex; align-items:center; gap: var(--sp-2); }
 .subtask-row > .ui-input { flex:1; min-width:0; }
@@ -276,7 +275,7 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
 .today-date-small { margin-top:var(--sp-1); }
 .today-jump { margin-left: var(--sp-2); vertical-align:middle; }
 .today-arrows { display:flex; gap: var(--sp-2); }
-.today-arrow { font-size:21px; }
+.today-arrow { font-size: var(--text-xl); }
 .today-arrow.drop-on { background: var(--accent); color: var(--text-on-accent); border-color: var(--accent); transform:scale(1.12); }
 .today-focus { display:flex; align-items:center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
 .today-focus .focus-seg { inline-size:240px; }

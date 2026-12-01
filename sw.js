@@ -1,4 +1,4 @@
-const CACHE_NAME = 'life-kanban-v121';
+const CACHE_NAME = 'life-kanban-v122';
 const ASSETS = [
     './',
     './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
     './vendor/chassis/components.css',
     './vendor/chassis/icons.js',
     './vendor/chassis/ui.js',
+    './vendor/chassis/when.js',
     './vendor/chassis/picker.js',
     './vendor/chassis/pattern.js',
     './vendor/chassis/theme.js',

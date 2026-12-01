@@ -19,7 +19,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
-<style>/* iOS zooms into any text box smaller than 16px when you tap it; keep them at 16px on touch screens (pinch-zoom still works) */@media (pointer:coarse){input,select,textarea{font-size:16px !important}}</style>
+<style>/* iOS zooms into any text box smaller than 16px when you tap it; keep them at 16px on touch screens (pinch-zoom still works) */@media (pointer:coarse){input,select,textarea{font-size:var(--text-input) !important}}</style>
 <script src="vendor/clearx.js" defer></script>
 </head>
 <body>
@@ -178,13 +178,13 @@
             <div class="field-control">
                 <div id="subtheme-chips" class="ui-chips scroll subtheme-chips"></div>
                 <div class="subtheme-row">
-                    <select id="task-subtheme" class="ui-input" aria-label="Sub-theme">
+                    <select data-fixed id="task-subtheme" class="ui-input" aria-label="Sub-theme">
                         <option value="">None</option>
                     </select>
                     <button type="button" class="ui-btn" id="subtheme-add-btn"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#plus"/></svg>New</button>
                 </div>
                 <div class="subtheme-new" id="subtheme-new" style="display:none;">
-                    <select id="subtheme-new-theme" class="ui-input" aria-label="Theme" style="display:none;"></select>
+                    <select data-fixed id="subtheme-new-theme" class="ui-input" aria-label="Theme" style="display:none;"></select>
                     <input type="text" id="subtheme-new-name" class="ui-input" aria-label="New sub-theme">
                     <button type="button" class="ui-btn" id="subtheme-new-cancel">Cancel</button>
                     <button type="button" class="ui-btn primary" id="subtheme-new-save">Add</button>
@@ -254,7 +254,7 @@
             <div id="recur-daily" class="ui-stack">
                 <div class="inline-row">
                     <span>Every</span>
-                    <input type="number" id="recur-daily-interval" value="1" min="1" max="365" class="ui-input num-input" aria-label="Days">
+                    <span class="ui-stepper"><button type="button" data-step="-1" aria-label="Fewer days">−</button><input type="text" inputmode="numeric" id="recur-daily-interval" value="1" data-min="1" data-max="365" aria-label="Days"><button type="button" data-step="1" aria-label="More days">+</button></span>
                     <span>day(s)</span>
                 </div>
             </div>
@@ -262,7 +262,7 @@
             <div id="recur-weekly" class="ui-stack" style="display:none;">
                 <div class="inline-row">
                     <span>Every</span>
-                    <input type="number" id="recur-weekly-interval" value="1" min="1" max="52" class="ui-input num-input" aria-label="Weeks">
+                    <span class="ui-stepper"><button type="button" data-step="-1" aria-label="Fewer weeks">−</button><input type="text" inputmode="numeric" id="recur-weekly-interval" value="1" data-min="1" data-max="52" aria-label="Weeks"><button type="button" data-step="1" aria-label="More weeks">+</button></span>
                     <span>week(s) on</span>
                 </div>
                 <div class="ui-chips">
@@ -279,23 +279,23 @@
             <div id="recur-monthly" class="ui-stack" style="display:none;">
                 <div class="inline-row">
                     <span>Every</span>
-                    <input type="number" id="recur-monthly-interval" value="1" min="1" max="60" class="ui-input num-input" aria-label="Months">
+                    <span class="ui-stepper"><button type="button" data-step="-1" aria-label="Fewer months">−</button><input type="text" inputmode="numeric" id="recur-monthly-interval" value="1" data-min="1" data-max="60" aria-label="Months"><button type="button" data-step="1" aria-label="More months">+</button></span>
                     <span>month(s)</span>
                 </div>
                 <label class="check inline-row">
                     <input type="radio" name="monthly-mode" value="date" checked> On day
-                    <input type="number" id="recur-monthly-day" value="1" min="1" max="31" class="ui-input num-input" aria-label="Day of the month">
+                    <span class="ui-stepper"><button type="button" data-step="-1" aria-label="Earlier day">−</button><input type="text" inputmode="numeric" id="recur-monthly-day" value="1" data-min="1" data-max="31" aria-label="Day of the month"><button type="button" data-step="1" aria-label="Later day">+</button></span>
                     of the month
                 </label>
                 <label class="check inline-row">
                     <input type="radio" name="monthly-mode" value="weekday"> On the
-                    <select id="recur-monthly-week" class="ui-input inline-select" aria-label="Week of the month">
+                    <select data-fixed id="recur-monthly-week" class="ui-input inline-select" aria-label="Week of the month">
                         <option value="1">1st</option>
                         <option value="2">2nd</option>
                         <option value="3">3rd</option>
                         <option value="4">4th</option>
                     </select>
-                    <select id="recur-monthly-dow" class="ui-input inline-select" aria-label="Day of the week">
+                    <select data-fixed id="recur-monthly-dow" class="ui-input inline-select" aria-label="Day of the week">
                         <option value="1">Monday</option>
                         <option value="2">Tuesday</option>
                         <option value="3">Wednesday</option>
@@ -607,6 +607,7 @@
 
 <script src="vendor/chassis/icons.js"></script>
 <script src="vendor/chassis/ui.js"></script>
+<script src="vendor/chassis/when.js"></script>
 <!-- a drop-down of more than 8 (sub-themes) opens the shared search-and-pick sheet (RULES C3, 30 Nov 2026) -->
 <script src="vendor/chassis/picker.js"></script>
 <script src="vendor/chassis/pattern.js"></script>
