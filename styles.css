@@ -39,7 +39,7 @@ body {
 .ui-bar > .view-tabs { inline-size: auto; flex: none; }
 
 /* ---- Main ---- */
-main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the bottom so the + never sits on the last row */
+main { margin:0 auto; padding: var(--sp-5) var(--sp-5) calc(var(--tap) * 2 + var(--sp-2)); }   /* room at the bottom (two taps and a gap) so the + never sits on the last row */
 #view-board { max-width:100%; }
 #view-lists, #view-admin, #view-notes { max-width:1400px; margin:0 auto; }
 .view { display:none; }
@@ -152,7 +152,6 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
 .board-col { flex:1; min-width:0; background: var(--surface-2); border-radius: var(--r-lg); display:flex; flex-direction:column; }
 .board-col-header { display:flex; align-items:center; justify-content:space-between; gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) var(--sp-2); }
 .board-cards { padding: 0 var(--sp-2) var(--sp-2); flex:1; min-height:60px; display:grid; gap: var(--sp-2); align-content:start; }
-.board-cards.drag-over { background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: 0 0 var(--r-lg) var(--r-lg); }
 .board-col-add { margin: 0 var(--sp-2) var(--sp-2); }
 
 /* A card scans as a title: the top row is the title's, the corner is the ⋯ menu's */
@@ -162,7 +161,6 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
     cursor:grab; transition: box-shadow 0.1s, border-color 0.1s;
 }
 .board-card:hover { box-shadow: var(--shadow-md); border-color: var(--border-strong); }
-.board-card.dragging { opacity:0.4; transform:rotate(1.5deg); cursor:grabbing; }
 .board-card.completed { opacity:0.5; }
 .board-card.completed .board-card-title { text-decoration:line-through; }
 .board-card.priority-urgent  { border-left-color: var(--p-urgent); }
@@ -234,7 +232,7 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
 .prio-medium  { --accent: var(--p-med); }
 .prio-low     { --accent: var(--p-low); }
 .prio-minimal { --accent: var(--p-min); }
-.recurring-config { margin: 0 0 var(--sp-2) 104px; }
+.recurring-config { margin: 0 0 var(--sp-2); }   /* in line with the Repeat switch (the old 104px label gutter is gone, 1 Dec 2026) */
 .inline-row { display:flex; align-items:center; gap: var(--sp-2); flex-wrap:wrap; font-size: var(--text-sm); color: var(--text-2); }
 .inline-select { inline-size:auto; }
 .recur-today { padding-top: var(--sp-3); border-top:1px solid var(--border); font-size: var(--text-sm); }
@@ -276,22 +274,16 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
 .today-jump { margin-left: var(--sp-2); vertical-align:middle; }
 .today-arrows { display:flex; gap: var(--sp-2); }
 .today-arrow { font-size: var(--text-xl); }
-.today-arrow.drop-on { background: var(--accent); color: var(--text-on-accent); border-color: var(--accent); transform:scale(1.12); }
 .today-focus { display:flex; align-items:center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
 .today-focus .focus-seg { inline-size:240px; }
 
 .todo-row.open { background: var(--surface-2); }
-/* Desktop drag (canDragTodo): a line shows where the task will land */
-.todo-row[draggable="true"] { cursor:grab; }
-.todo-row.dragging { opacity:0.35; }
-.todo-row.drop-before { box-shadow:0 -3px 0 0 var(--accent); }
-.todo-list.drop-end { box-shadow:inset 0 -3px 0 0 var(--accent); }
 .todo-body { flex:1; min-width:0; cursor:pointer; }
 .todo-title { line-height:1.35; overflow-wrap:anywhere; }
 .todo-row.done .todo-title { text-decoration:line-through; color: var(--text-3); }
 .todo-meta { display:flex; flex-wrap:wrap; gap: var(--sp-1); margin-top: var(--sp-1); }
 .todo-side { display:flex; gap: var(--sp-1); flex-shrink:0; }
-.todo-panel { display:grid; gap: var(--sp-1); padding: 0 var(--sp-3) var(--sp-2) 46px; }
+.todo-panel { display:grid; gap: var(--sp-1); padding: 0 var(--sp-3) var(--sp-2) calc(var(--sp-4) + 1.1em + var(--sp-3)); }   /* under the title: the row's padding, the tick, the gap */
 .todo-panel-head { margin:0; padding-inline: var(--sp-1); }
 @media (max-width: 560px) { .todo-panel { padding-left: var(--sp-1); padding-right: var(--sp-1); } }
 /* A native date or colour input laid invisibly over its button, so a tap opens the
@@ -307,7 +299,7 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
 
 /* ---- Phones ---- */
 @media (max-width: 768px) {
-    main { padding: var(--sp-3) var(--sp-4) 88px; }
+    main { padding: var(--sp-3) var(--sp-4) calc(var(--tap) * 2); }
     .lists-toolbar { flex-direction:column; align-items:stretch; }
     /* Filters collapse behind a button; only search + Filters button show */
     .lists-toolbar-left { flex-wrap:nowrap; }
@@ -335,11 +327,9 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
     .field { flex-direction:column; align-items:stretch; gap: var(--sp-2); }
     .field-label { flex:none; padding-top:0; }
     .field-toggle { flex-direction:row; align-items:center; justify-content:space-between; }
-    .recurring-config { margin-left:0; }
     .tag-cat-label { min-width:0; width:100%; }
-    /* Long-pressing a card starts a drag, so suppress the OS's own
-       long-press behaviour: the callout menu and the text selection it
-       drags out underneath. */
+    /* A long press on a card shouldn't pop up the phone's own callout
+       menu or select the card's words. */
     .board-card, .board-card * {
         -webkit-touch-callout:none;
         -webkit-user-select:none;

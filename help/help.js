@@ -59,7 +59,6 @@
       steps: [
         'Tap the task on Today to open its actions.',
         'Tap Tomorrow, or Pick day and choose a date. Ready takes it off the day without a date.',
-        'On a computer you can also drag it onto the arrow beside the date.',
       ],
       done: 'It leaves this day and shows up on the day you picked.',
       related: ['plan-today', 'do-on'],
@@ -70,8 +69,8 @@
       where: 'Today', go: TODAY,
       steps: [
         'Tap the Reorder button beside the day’s tasks (it shows when there are two or more).',
-        'Move tasks with the up and down arrows.',
-        'Tap Done. On a computer you can simply drag the rows.',
+        'Drag a task by its handle, or tap its ⋯ for Move up, Move down or Move to top.',
+        'Tap Done when the order is right.',
       ],
       done: 'The list keeps that order on every device.',
     },
@@ -187,8 +186,8 @@
       words: 'move card column live waiting blocked ongoing backlog drag status',
       where: 'Board', go: BOARD,
       steps: [
-        'On a computer, drag the card to the column.',
-        'On a phone, tap ⋯ › Move to… and pick the column. (A long press also lets you drag.)',
+        'Tap a card’s ⋯ › Move to… and pick the column.',
+        'To move several, tap Organise at the top of the board: drag a card by its handle to another column, or tap Select, tick them and Move to….',
       ],
       done: 'The card sits in its new column. Live with a day is on Today; Live without one is in Ready.',
       related: ['on-off-board'],

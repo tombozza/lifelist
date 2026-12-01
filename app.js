@@ -116,15 +116,12 @@ let editingTaskId = null;
 let editingThemeId = null;
 let ctxTaskId = null;
 let ctxInvoker = null;   // the ⋯ button the menu is open under
-let draggedId = null;
 let snoozedExpanded = new Set();
 let snoozeTargetIds = null;
 let snoozeFromBulk = false;
 // Today view
 let todayDay = todayStr();          // the day Today is showing (arrows step through days)
 let todayAnchor = todayDay;         // the real date when todayDay was last in step with it
-let todayOrderEdit = false;
-let todayDragId = null;             // desktop drag: the task being dragged
 let todayOpenId = null;             // the row with its action strip open
 let todayDoneOpen = false;
 let todayBacklogOpen = false;
@@ -2169,13 +2166,11 @@ function renderBoard() {
     const muted = mutedThemeIds();
     const boardF = boardFocusNow();
 
+    const org = document.getElementById('board-organise');
+    if (!org.dataset.wired) { org.dataset.wired = '1'; org.addEventListener('click', organiseBoard); }
+
     boardColumns().forEach(col => {
-        const tasks = state.tasks.filter(t =>
-            t.kanbanColumn === col.id && t.status !== 'wont-do'
-            && themesPass(t, hidden, weekendHidden, muted)
-            // a task marked Work or Home follows the board's Work / Home control too
-            && (boardF === 'all' || !t.area || t.area === boardF)
-            && taskMatchesTagFilter(t, activeTagFilter));
+        const tasks = boardColumnTasks(col.id, { hidden, weekendHidden, muted, boardF });
         const colEl = document.createElement('div');
         colEl.className = 'board-col';
         colEl.dataset.col = col.id;
@@ -2188,21 +2183,7 @@ function renderBoard() {
         const cards = document.createElement('div');
         cards.className = 'board-cards';
         cards.dataset.col = col.id;
-        cards.addEventListener('dragover', e => { e.preventDefault(); cards.classList.add('drag-over'); });
-        cards.addEventListener('dragleave', () => cards.classList.remove('drag-over'));
-        cards.addEventListener('drop', e => {
-            e.preventDefault(); cards.classList.remove('drag-over');
-            if (draggedId) { moveToColumn(draggedId, col.id); draggedId = null; }
-        });
-
-        tasks
-            .sort((a,b) => {
-                const sd = spotRank(a) - spotRank(b);
-                if (sd !== 0) return sd;
-                const pd = prioRank(a) - prioRank(b);
-                return pd !== 0 ? pd : (a.title||'').localeCompare(b.title||'');
-            })
-            .forEach(t => cards.appendChild(createBoardCard(t)));
+        tasks.forEach(t => cards.appendChild(createBoardCard(t)));
         colEl.appendChild(cards);
 
         const addBtn = document.createElement('button');
@@ -2212,6 +2193,34 @@ function renderBoard() {
         addBtn.addEventListener('click', () => openTaskModal(null, col.id));
         colEl.appendChild(addBtn);
         container.appendChild(colEl);
+    });
+}
+
+// What a column shows, in the board's order (spotlight, then priority, then title), with the board's filters.
+function boardColumnTasks(colId, f) {
+    f = f || { hidden: hiddenThemeIds(), weekendHidden: weekendHiddenThemeIds(), muted: mutedThemeIds(), boardF: boardFocusNow() };
+    return state.tasks.filter(t =>
+        t.kanbanColumn === colId && t.status !== 'wont-do'
+        && themesPass(t, f.hidden, f.weekendHidden, f.muted)
+        // a task marked Work or Home follows the board's Work / Home control too
+        && (f.boardF === 'all' || !t.area || t.area === f.boardF)
+        && taskMatchesTagFilter(t, activeTagFilter))
+        .sort((a, b) => spotRank(a) - spotRank(b) || prioRank(a) - prioRank(b) || (a.title || '').localeCompare(b.title || ''));
+}
+
+// Moving cards between columns is the shared organise sheet (uiManage, chassis manage.js; RULES I3/K5, 1 Dec 2026),
+// in place of the board's own desktop drag: drag a card's handle to another column with a finger or a mouse, or
+// ⋯ › Move to…, or Select several and move them together. It lists what the board shows; within a column the
+// board keeps its own order.
+function organiseBoard() {
+    uiManage.sheet({
+        title: 'Organise the board', noun: 'card', nouns: 'cards', groupNoun: 'column', groupNouns: 'columns', select: true,
+        groups: () => boardColumns().map(col => ({
+            id: col.id, name: col.name, fixed: true, noRename: true, noAdd: true,
+            items: boardColumnTasks(col.id).map(t => ({ id: t.id, name: t.title || 'Untitled' })),
+        })),
+        move: (ids, toCol) => { ids.forEach(id => moveToColumn(id, toCol)); },
+        onClose: render,
     });
 }
 
@@ -2235,10 +2244,7 @@ function createBoardCard(task) {
     card.className = 'board-card';
     if (task.status === 'complete') card.classList.add('completed');
     if (task.spotlight) card.classList.add('spotlight');
-    card.draggable = true;
     card.dataset.taskId = task.id;
-    card.addEventListener('dragstart', e => { draggedId = task.id; card.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
-    card.addEventListener('dragend', () => card.classList.remove('dragging'));
     card.addEventListener('click', () => openTaskModal(task.id));
     // Right-click opens the same menu as ⋯ (which only shows on hover)
     card.addEventListener('contextmenu', e => { e.preventDefault(); card.querySelector('.board-card-menu').click(); });
@@ -2423,13 +2429,12 @@ function sendToBacklog(id) {
 
 function markBlocked(id) { todayOpenId = null; updateTask(id, { kanbanColumn: 'blocked' }); }
 
-// Swap a task with its neighbour in the list it's shown in.
-// Desktop drag: drop a task onto a day at a given position, renumbering the
+// Put a task onto a day at a given position (the order sheet's move), renumbering the
 // day so the order is exactly what was shown.
 // index counts the rows on screen, which may be a Work/Home-filtered subset:
 // the task goes just before the visible row it was dropped above (or just
 // after the last visible one), so hidden tasks keep their places.
-function dropIntoPlan(id, day, index) {
+function dropIntoPlan(id, day, index, redraw = true) {
     const task = state.tasks.find(t => t.id === id);
     if (!task) return;
     const list = planTasks(day).filter(t => t.id !== id);
@@ -2444,7 +2449,21 @@ function dropIntoPlan(id, day, index) {
     list.forEach((t, k) => { if (t.planOrder !== k || t === task) { t.planOrder = k; t.updatedAt = now; } });
     todayOpenId = null;
     saveState();
-    render();
+    if (redraw) render();
+}
+
+// Putting the day in order is the shared organise sheet (uiManage, chassis manage.js; RULES I3/K5, 1 Dec 2026),
+// in place of the old up/down arrows and the desktop drag: drag a row's handle with a finger or a mouse, arrow
+// keys on the handle, or ⋯ › Move up / Move down / Move to top. It lists what Today shows (perhaps only Work or
+// Home); dropIntoPlan keeps the hidden tasks in their places.
+function organiseDay(day) {
+    todayOpenId = null;
+    uiManage.sheet({
+        title: 'Order ' + longDay(day), noun: 'task', nouns: 'tasks', order: true,
+        items: () => planTasks(day).filter(todayFocusPass).map(t => ({ id: t.id, name: t.title || 'Untitled' })),
+        move: (ids, _group, index) => { ids.forEach((id, k) => dropIntoPlan(id, day, index + k, false)); },
+        onClose: render,
+    });
 }
 
 // Today's own Work / Home switch (state.settings.todayFocus). Separate from
@@ -2488,24 +2507,6 @@ function defaultArea() {
     if (currentView === 'board') { const f = boardFocusNow(); if (f !== 'all') return f; }
     try { const v = localStorage.getItem('lk-last-area'); if (v === 'work' || v === 'home') return v; } catch {}
     return 'home';
-}
-
-// Drag needs a mouse; phones keep the tap-only controls
-function canDragTodo() { return window.matchMedia('(hover: hover) and (pointer: fine)').matches; }
-
-// list is what's on screen (perhaps filtered to Work or Home). Renumber the
-// whole day first so every task has a distinct slot, then swap the two.
-function nudgePlanOrder(id, dir, list) {
-    const i = list.findIndex(t => t.id === id), j = i + dir;
-    if (i < 0 || j < 0 || j >= list.length) return;
-    const a = list[i], b = list[j];
-    const full = a.planDay ? planTasks(a.planDay) : readyTasks();
-    const now = Date.now();
-    full.forEach((t, k) => { if (t.planOrder !== k) { t.planOrder = k; t.updatedAt = now; } });
-    [a.planOrder, b.planOrder] = [b.planOrder, a.planOrder];
-    a.updatedAt = b.updatedAt = now;
-    saveState();
-    render();
 }
 
 function todoChip(text, cls) {
@@ -2585,28 +2586,12 @@ function todoRow(task, where, list) {
     if (!done) {
         const side = document.createElement('div');
         side.className = 'todo-side';
-        if (where === 'day' && todayOrderEdit && list) {
-            const i = list.indexOf(task);
-            const up = todoBtn('', 'ui-btn icon small', () => nudgePlanOrder(task.id, -1, list), 'Move up', 'chevron-up');
-            const down = todoBtn('', 'ui-btn icon small', () => nudgePlanOrder(task.id, 1, list), 'Move down', 'chevron-down');
-            up.disabled = i <= 0; down.disabled = i >= list.length - 1;
-            side.append(up, down);
-        } else if (where === 'ready' || where === 'backlog') {
+        if (where === 'ready' || where === 'backlog') {
             side.appendChild(todoBtn(shortDay(todayDay), 'ui-btn small primary', () => planFor(task.id, todayDay), 'Add to ' + longDay(todayDay), 'plus'));
         }
         if (side.childNodes.length) main.appendChild(side);
     }
     row.appendChild(main);
-    if (where === 'day' && !done && canDragTodo()) {
-        row.draggable = true;
-        row.addEventListener('dragstart', e => {
-            todayDragId = task.id;
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', task.id);
-            setTimeout(() => row.classList.add('dragging'), 0);
-        });
-        row.addEventListener('dragend', () => { todayDragId = null; row.classList.remove('dragging'); clearDropMarks(); });
-    }
 
     if (open) {
         // Tom (18 Nov 2026): "we can do better than this". One panel joined to
@@ -2664,39 +2649,6 @@ function todoRow(task, where, list) {
     return row;
 }
 
-function clearDropMarks() {
-    document.querySelectorAll('.todo-row.drop-before, .todo-list.drop-end').forEach(el => el.classList.remove('drop-before', 'drop-end'));
-}
-
-// Where a drop would land: before the first row whose middle is below the pointer
-function dropIndex(list, y) {
-    const rows = [...list.querySelectorAll('.todo-row:not(.done)')].filter(r => r.dataset.taskId !== todayDragId);
-    for (let k = 0; k < rows.length; k++) {
-        const r = rows[k].getBoundingClientRect();
-        if (y < r.top + r.height / 2) return { index: k, row: rows[k] };
-    }
-    return { index: rows.length, row: null };
-}
-
-function makeTodoDropList(list, day) {
-    list.addEventListener('dragover', e => {
-        if (!todayDragId) return;
-        e.preventDefault();
-        const { row } = dropIndex(list, e.clientY);
-        clearDropMarks();
-        if (row) row.classList.add('drop-before'); else list.classList.add('drop-end');
-    });
-    list.addEventListener('dragleave', e => { if (!list.contains(e.relatedTarget)) clearDropMarks(); });
-    list.addEventListener('drop', e => {
-        e.preventDefault();
-        if (!todayDragId) return;
-        const { index } = dropIndex(list, e.clientY);
-        const id = todayDragId; todayDragId = null;
-        clearDropMarks();
-        dropIntoPlan(id, day, index);
-    });
-}
-
 function todoEmpty(text) {
     const p = document.createElement('li');
     p.className = 'ui-empty todo-empty';
@@ -2740,7 +2692,7 @@ function renderToday() {
         todayAnchor = today;
     }
     const day = todayDay;
-    const goTo = d => { todayDay = d; todayOpenId = null; todayOrderEdit = false; render(); };
+    const goTo = d => { todayDay = d; todayOpenId = null; render(); };
 
     const top = document.createElement('div');
     top.className = 'today-top';
@@ -2759,27 +2711,11 @@ function renderToday() {
     arrows.append(
         todoBtn('', 'ui-btn icon today-arrow', () => goTo(addDays(day, -1)), 'Previous day', 'chevron-left'),
         todoBtn('', 'ui-btn icon today-arrow', () => goTo(addDays(day, 1)), 'Next day', 'chevron-right'));
-    // Drop a task on an arrow to move it to that day (never into the past)
-    [[arrows.firstChild, -1], [arrows.lastChild, 1]].forEach(([btn, dir]) => {
-        const target = addDays(day, dir);
-        if (target < today) return;
-        btn.addEventListener('dragover', e => { if (!todayDragId) return; e.preventDefault(); btn.classList.add('drop-on'); });
-        btn.addEventListener('dragleave', () => btn.classList.remove('drop-on'));
-        btn.addEventListener('drop', e => {
-            e.preventDefault(); btn.classList.remove('drop-on');
-            const id = todayDragId; todayDragId = null;
-            if (id) planFor(id, target);
-        });
-    });
     const allTasks = planTasks(day);
     const tasks = allTasks.filter(todayFocusPass);
-    if (tasks.length > 1 || todayOrderEdit) {
-        const b = todoBtn('', 'ui-btn quiet todo-order-btn' + (todayOrderEdit ? '' : ' icon'), () => {
-            todayOrderEdit = !todayOrderEdit; todayOpenId = null; render();
-        }, todayOrderEdit ? 'Done reordering' : 'Reorder');
-        b.innerHTML = todayOrderEdit
-            ? 'Done'
-            : uiIcon('arrows-sort');
+    if (tasks.length > 1 && day >= today) {
+        const b = todoBtn('', 'ui-btn quiet icon todo-order-btn', () => organiseDay(day), 'Reorder');
+        b.innerHTML = uiIcon('arrows-sort');
         top.appendChild(b);
     }
     top.appendChild(arrows);
@@ -2809,7 +2745,6 @@ function renderToday() {
 
     const list = todoList(host);
     tasks.forEach(t => list.appendChild(todoRow(t, 'day', tasks)));
-    if (day >= today) makeTodoDropList(list, day);
     if (!tasks.length) {
         list.appendChild(todoEmpty(day < today ? 'Nothing planned'
             : hiddenN ? 'Nothing ' + todayFocus() + ' planned.'
@@ -6551,4 +6486,13 @@ document.addEventListener('click', (e) => {
     input.value = String(Math.min(max, Math.max(min, (parseInt(input.value, 10) || min) + Number(b.dataset.step))));
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
+});
+// A number typed past the limits snaps back into range when the box is left.
+document.addEventListener('change', (e) => {
+    const input = e.target;
+    if (!(input instanceof HTMLInputElement) || !input.parentElement || !input.parentElement.matches('.ui-stepper') || !input.dataset.max) return;
+    const min = Number(input.dataset.min || 1), max = Number(input.dataset.max);
+    const n = parseInt(input.value, 10);
+    const fixed = String(Math.min(max, Math.max(min, Number.isFinite(n) ? n : min)));
+    if (fixed !== input.value) { input.value = fixed; input.dispatchEvent(new Event('input', { bubbles: true })); }
 });
