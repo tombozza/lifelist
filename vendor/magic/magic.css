@@ -60,7 +60,7 @@ magic-mark { display: inline-flex; }
 
 .mg-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: var(--mg-r-sm); background: var(--mg-surface-2); }
 .mg-seg button { border: 0; background: transparent; border-radius: calc(var(--mg-r-sm) - 3px); padding: var(--sp-2) var(--sp-2); min-height: 48px;
-  font: inherit; font-weight: 700; font-size: var(--text-md, 15px); color: var(--mg-text-2); cursor: pointer; display: grid; gap: 1px; justify-items: center; }
+  font: inherit; font-weight: 700; font-size: var(--text-md, 15px); color: var(--mg-text-2); cursor: pointer; display: grid; gap: 0; justify-items: center; }
 .mg-seg button small { font-size: var(--text-xs, 12px); font-weight: 500; color: var(--mg-text-2); }
 /* the chosen route is ringed in the accent, so it reads in Dark too, where surface and surface-2 are close (Lore, 29 Nov 2026) */
 .mg-seg button[aria-pressed="true"] { background: var(--mg-surface); color: var(--mg-text); box-shadow: inset 0 0 0 2px var(--mg-accent), 0 1px 3px rgba(0, 0, 0, .12); }
