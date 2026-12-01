@@ -118,6 +118,7 @@ nothing else.
 
 ## Decisions
 
+- 2026-12-01: **Rules pass, code only: committed, not live (cache v122).** Repeat's four number boxes are the shared stepper (− box +; typing still works; `data-min`/`data-max`, wired by a click handler at the end of `app.js`). Dates use `uiDate` (`when.js` is now loaded and cached): short dates add the year only when it isn't this year, day names read "Tue 2 Dec", Today's heading is the weekday over "1 Dec", sync times "14:05". A tag's **Merge into…** is a button that opens the shared pick sheet. The week, weekday and trim lists and the two hidden sub-theme holders are marked `data-fixed`. Today's ‹ › arrows are 22 (`--text-xl`, was 21); the progress bars take their width from `--pct`. Left: own-drag 7 (board cards and the desktop to-do drag wait for the shared drag helper, RULES K5) and space-px 4 (the room under the + button, 96/88px; Repeat's 104px indent; the to-do panel's 46px inset: each needs a token or a look on screen). Tests pass (50). Waits for its screen check and deploy after the D1 reset (midnight UTC): look at a repeating task's Repeat section and Settings › Tags › Merge into.
 - 2026-12-01: **Spacing on the scale, live.** The only off-scale item left (RULES L2) was the shared tick-with-words control (`label.check`, Add several at once, Add to board): its gap was .5em, 7px at small text. It is 8px (`--sp-2`) in `_shared/chassis/controls.css`, so every app gets it. `CACHE_NAME` life-kanban-v121. Screen check: off-scale gaps 8 sightings → 0, checked against live data before deploying; after-deploy check passed (83 views).
 - 2026-12-01: Shared tick-with-words control (`label.check`) is at least 24px tall (RULES A4/C2): the new task's Add to board was 17px. Offline copy v120. Live; after-deploy check passed (83 views). (The Rule K8 clean-up line below has been live since this morning's warnings-pass deploy.)
 - 2026-12-01: Warnings pass: a theme chip in a mid colour (Work's blue) is filled a shade deeper so its words read 4.6:1; link badges are 24px tall.
@@ -248,6 +249,7 @@ it. Use the app (Archive, or Settings › Data › Restore from a backup) instea
 
 ## Status
 
+- **Not live yet (1 Dec 2026):** the rules pass in Decisions is committed and pushed (cache v122); it waits for its screen check and deploy after the D1 reads reset at midnight UTC.
 - **Works:** Today, Board, Lists, Notes and saved notes, recurring tasks (incl. onto Today),
   sub-tasks and split-out cards, tags, links, undo, Recently deleted (tasks, 30 days), JSON backup and restore-only-adds, optional password lock (with a drawn pattern, 25 Nov 2026; off until Tom sets it),
   multi-device sync. Fresh-clone setup works (see Setup check).
