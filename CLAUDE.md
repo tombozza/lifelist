@@ -169,7 +169,7 @@ Five levels in `PRIORITY_LEVELS` / `PRIORITY_ORDER`: urgent, high, medium, low,
 minimal, plus '' for none, which always sorts last. urgent/minimal were added
 *either side* of the original three so nothing already prioritised had to be
 re-triaged. The list is the single source — the modal picker and the Lists
-filter dropdown are both built from it, so add a level in one place only.
+filter chips (uiFilters) are both built from it, so add a level in one place only.
 
 ## Sub-tasks
 

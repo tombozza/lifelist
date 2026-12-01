@@ -69,43 +69,7 @@
                 <div class="search-wrap">
                     <input type="search" id="list-search" class="ui-input search" placeholder="Search" aria-label="Search">
                 </div>
-                <button class="ui-btn filters-btn" id="open-filters">
-                    <svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#adjustments-horizontal"/></svg>
-                    <span id="filters-btn-label">Filters &amp; sort</span>
-                </button>
-                <div id="filter-controls" class="filter-controls">
-                <select id="list-filter-priority" class="ui-input filter-select" aria-label="Priority">
-                    <option value="">All priorities</option>
-                    <!-- the rest come from PRIORITY_LEVELS -->
-                </select>
-                <select id="list-filter-size" class="ui-input filter-select" aria-label="Size">
-                    <option value="">All sizes</option>
-                    <option value="xs">XS</option>
-                    <option value="s">S</option>
-                    <option value="m">M</option>
-                    <option value="l">L</option>
-                    <option value="xl">XL</option>
-                    <option value="xxl">XXL</option>
-                </select>
-                <select id="list-filter-status" class="ui-input filter-select" aria-label="Status">
-                    <option value="active">Active</option>
-                    <option value="all">All incl. done</option>
-                    <option value="complete">Completed</option>
-                </select>
-                <select id="list-filter-age" class="ui-input filter-select" aria-label="Age">
-                    <option value="">Any age</option>
-                    <option value="7">In list 1+ week</option>
-                    <option value="14">In list 2+ weeks</option>
-                    <option value="30">In list 1+ month</option>
-                    <option value="90">In list 3+ months</option>
-                </select>
-                <select id="list-sort" class="ui-input filter-select" aria-label="Sort">
-                    <option value="priority">Sort: Priority</option>
-                    <option value="size">Sort: Size</option>
-                    <option value="date">Sort: Date added</option>
-                    <option value="points">Sort: Points</option>
-                </select>
-                </div>
+                <button class="ui-btn filters-btn" id="open-filters" type="button">Filters</button>
             </div>
             <div class="lists-toolbar-right">
                 <button class="ui-btn" id="bulk-select-btn">Select</button>
@@ -588,20 +552,6 @@
     <footer class="ui-actions end">
         <button class="ui-btn primary" id="gate-submit">Unlock</button>
         <button class="ui-btn primary" id="gate-continue" hidden>Continue</button>
-    </footer>
-</dialog>
-
-<!-- ============ FILTER MODAL (mobile) ============ -->
-<dialog id="filter-modal" class="ui-sheet" aria-labelledby="filter-modal-title">
-    <header>
-        <h2 id="filter-modal-title">Filters &amp; sort</h2>
-        <button class="ui-btn quiet icon small" id="filter-modal-close" aria-label="Close"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#x"/></svg></button>
-    </header>
-    <div class="body" id="filter-modal-body"><!-- #filter-controls is moved here on mobile --></div>
-    <footer class="ui-actions">
-        <button class="ui-btn" id="filter-modal-clear">Clear all</button>
-        <span class="ui-spacer"></span>
-        <button class="ui-btn primary" id="filter-modal-done">Done</button>
     </footer>
 </dialog>
 

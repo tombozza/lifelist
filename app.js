@@ -1100,10 +1100,6 @@ function filtersActive() {
 function clearListFilters() {
     currentFilters.priority = ''; currentFilters.size = ''; currentFilters.age = '';
     currentFilters.search = ''; currentFilters.status = 'active';
-    document.getElementById('list-filter-priority').value = '';
-    document.getElementById('list-filter-size').value = '';
-    document.getElementById('list-filter-age').value = '';
-    document.getElementById('list-filter-status').value = 'active';
     document.getElementById('list-search').value = '';
     staleBannerDismissed = false;
     renderLists();
@@ -1145,24 +1141,43 @@ function activeFilterCount() {
     return n;
 }
 
+// Lists' filters: one Filters button, chips in a sheet (Tom, 30 Nov 2026: "filters are chips behind one Filters
+// button"; RULES I6). currentFilters / currentSort stay the source of truth; the sheet reads and writes them.
+let listFilters = null;
+const LIST_FILTER_GROUPS = () => [
+    { key: 'show', label: 'Show', options: [{ value: 'all', label: 'Include done' }, { value: 'complete', label: 'Done only' }] },
+    { key: 'priority', label: 'Priority', options: PRIORITY_LEVELS.filter(lv => lv.value).slice().reverse().map(lv => ({ value: lv.value, label: lv.label })) },
+    { key: 'size', label: 'Size', options: ['xs', 's', 'm', 'l', 'xl', 'xxl'].map(v => ({ value: v, label: v.toUpperCase() })) },
+    { key: 'age', label: 'In the list for', options: [{ value: '7', label: '1+ week' }, { value: '14', label: '2+ weeks' }, { value: '30', label: '1+ month' }, { value: '90', label: '3+ months' }] },
+    { key: 'sort', label: 'Sort by', options: [{ value: 'size', label: 'Size' }, { value: 'date', label: 'Date added' }, { value: 'points', label: 'Points' }] },
+];
+function listFilterValue() {
+    const v = {};
+    if (currentFilters.status && currentFilters.status !== 'active') v.show = currentFilters.status;
+    if (currentFilters.priority) v.priority = currentFilters.priority;
+    if (currentFilters.size) v.size = currentFilters.size;
+    if (currentFilters.age) v.age = String(currentFilters.age);
+    if (currentSort !== 'priority') v.sort = currentSort;
+    return v;
+}
+function setupListFilters() {
+    listFilters = uiFilters(document.getElementById('open-filters'), {
+        groups: LIST_FILTER_GROUPS,
+        value: listFilterValue(),
+        onChange: v => {
+            currentFilters.status = v.show || 'active';
+            currentFilters.priority = v.priority || '';
+            currentFilters.size = v.size || '';
+            currentFilters.age = v.age || '';
+            currentSort = v.sort || 'priority';
+            renderLists();
+        },
+    });
+}
+
 function updateFiltersButton() {
-    const n = activeFilterCount();
-    const label = document.getElementById('filters-btn-label');
-    if (label) label.textContent = n ? `Filters & sort (${n})` : 'Filters & sort';
-    document.getElementById('open-filters').classList.toggle('has-active', n > 0);
-}
-
-// On mobile the filter controls live inside a modal; move the real elements
-// in/out so there's a single source of truth (no duplicated state to sync).
-function openFilterModal() {
-    document.getElementById('filter-modal-body').appendChild(document.getElementById('filter-controls'));
-    openSheet('filter-modal');
-}
-
-function closeFilterModal() {
-    // Return the controls to the toolbar
-    document.querySelector('.lists-toolbar-left').appendChild(document.getElementById('filter-controls'));
-    closeSheet('filter-modal');
+    if (listFilters) listFilters.set(listFilterValue(), true);
+    document.getElementById('open-filters').classList.toggle('has-active', activeFilterCount() > 0);
 }
 
 function reviewQueue() {
@@ -1244,11 +1259,7 @@ function renderStaleBanner() {
         currentThemeTab = 'all';
         currentFilters.priority = ''; currentFilters.size = ''; currentFilters.search = '';
         currentFilters.status = 'active'; currentFilters.age = String(STALE_DAYS);
-        document.getElementById('list-filter-priority').value = '';
-        document.getElementById('list-filter-size').value = '';
-        document.getElementById('list-filter-status').value = 'active';
         document.getElementById('list-search').value = '';
-        document.getElementById('list-filter-age').value = String(STALE_DAYS);
         if (!bulkMode) document.getElementById('bulk-select-btn').click();
         renderLists();
     });
@@ -5459,13 +5470,6 @@ function init() {
     });
 
     // Priority picker
-    // Priority options on the Lists filter come from the same list
-    const prioSel = document.getElementById('list-filter-priority');
-    PRIORITY_LEVELS.filter(lv => lv.value).slice().reverse().forEach(lv => {
-        const opt = document.createElement('option');
-        opt.value = lv.value; opt.textContent = lv.label;
-        prioSel.appendChild(opt);
-    });
 
     // Size picker
     document.querySelectorAll('#size-picker .size-btn').forEach(btn => {
@@ -5562,11 +5566,7 @@ function init() {
 
     // Filters
     document.getElementById('list-search').addEventListener('input', e => { currentFilters.search = e.target.value; renderLists(); });
-    document.getElementById('list-filter-priority').addEventListener('change', e => { currentFilters.priority = e.target.value; renderLists(); });
-    document.getElementById('list-filter-size').addEventListener('change', e => { currentFilters.size = e.target.value; renderLists(); });
-    document.getElementById('list-filter-status').addEventListener('change', e => { currentFilters.status = e.target.value; renderLists(); });
-    document.getElementById('list-filter-age').addEventListener('change', e => { currentFilters.age = e.target.value; renderLists(); });
-    document.getElementById('list-sort').addEventListener('change', e => { currentSort = e.target.value; renderLists(); });
+    setupListFilters();
 
     // Bulk select
     document.getElementById('bulk-select-btn').addEventListener('click', () => {
@@ -5761,12 +5761,6 @@ function init() {
     document.getElementById('review-done').addEventListener('click', keepRemaining);
     document.getElementById('review-modal').addEventListener('click', e => { if(e.target===e.currentTarget) closeReviewModal(); });
 
-    // Filter modal (mobile)
-    document.getElementById('open-filters').addEventListener('click', openFilterModal);
-    document.getElementById('filter-modal-close').addEventListener('click', closeFilterModal);
-    document.getElementById('filter-modal-done').addEventListener('click', closeFilterModal);
-    document.getElementById('filter-modal').addEventListener('click', e => { if(e.target===e.currentTarget) closeFilterModal(); });
-    document.getElementById('filter-modal-clear').addEventListener('click', clearListFilters);
 
     // Snooze modal
     document.getElementById('snooze-close').addEventListener('click', closeSnoozeModal);
@@ -5810,7 +5804,6 @@ function init() {
                 return;
             }
             closeTaskModal(); closeThemeModal(); hideContextMenu(); closeSnoozeModal(); closeReviewModal();
-            if (sheetOpen('filter-modal')) closeFilterModal();
             closeSheet('settings-modal');
             closeSheet('theme-edit-modal');
             closeSheet('move-to-modal');

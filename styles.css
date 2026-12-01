@@ -54,13 +54,8 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
 .lists-toolbar { display:flex; align-items:center; justify-content:space-between; gap: var(--sp-2); margin-bottom: var(--sp-3); flex-wrap:wrap; }
 .lists-toolbar-left { display:flex; align-items:center; gap: var(--sp-2); flex-wrap:wrap; }
 .search-wrap { width: 220px; }
-/* Filter controls flow inline in the toolbar on desktop; on mobile they move
-   into the Filters sheet opened by the Filters button */
-.filter-controls { display:contents; }
-.filter-controls .ui-input { inline-size:auto; }
-.filters-btn { display:none; }
-#filter-modal-body .filter-controls { display:grid; gap: var(--sp-3); }
-#filter-modal-body .filter-controls .ui-input { inline-size:100%; }
+/* One Filters button (the shared uiFilters sheet), on every screen size (30 Nov 2026) */
+.filters-btn { flex-shrink:0; }
 
 .filter-status, .bulk-action-bar, .page-note { margin-bottom: var(--sp-3); align-items:center; flex-wrap:wrap; }
 .bulk-count { font-weight:600; color: var(--text); margin-right:auto; }
@@ -318,8 +313,6 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) 96px; }   /* room at the 
     /* Filters collapse behind a button; only search + Filters button show */
     .lists-toolbar-left { flex-wrap:nowrap; }
     .search-wrap { flex:1; width:auto; min-width:0; }
-    .lists-toolbar-left #filter-controls { display:none; }
-    .filters-btn { display:inline-flex; flex-shrink:0; }
     .lists-toolbar-right { display:flex; }
     .lists-toolbar-right #bulk-select-btn { width:100%; }
     .board-columns { gap: var(--sp-3); -webkit-overflow-scrolling:touch; scroll-snap-type:x mandatory; }
