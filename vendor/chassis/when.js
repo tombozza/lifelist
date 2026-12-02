@@ -13,6 +13,7 @@
      uiDate.day('2026-06-03')          "3 Jun"          (adds the year when it isn't this year: "3 Jun 2025")
      uiDate.day(d, { weekday: true })  "Wed 3 Jun"
      uiDate.long('2026-06-03')         "Wednesday 3 June 2026"
+     uiDate.month('2026-06-03')        "June"           (a month heading; "June 2025" when it isn't this year)
      uiDate.range('2026-03-12', '2026-03-14')  "12–14 Mar"   ("28 Feb – 3 Mar", "30 Dec 2026 – 2 Jan 2027")
      uiDate.label(d)                   "Today", "Tomorrow", "Yesterday", else "Thu 6 Nov"   (a day heading)
      uiDate.rel(d)                     "Today", "Tomorrow", "in 3 days", "3 days ago", else uiDate.day   (a due date)
@@ -63,6 +64,12 @@
   function long(x) {
     const d = parse(x); if (!d) return '';
     return `${WEEKDAY[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()]} ${d.getFullYear()}`;
+  }
+  function month(x, opts, now) {
+    opts = opts || {};
+    const d = parse(x); if (!d) return '';
+    const year = opts.year === true || (opts.year !== false && d.getFullYear() !== nowOf(now).getFullYear());
+    return `${MONTH[d.getMonth()]}${year ? ' ' + d.getFullYear() : ''}`;
   }
   function range(a, b, now) {
     const s = parse(a), e = parse(b);
@@ -124,5 +131,5 @@
     return iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
   }
 
-  g.uiDate = { parse, daysFrom, day, long, range, label, rel, ago, when, time, today, addDays, iso: (x) => { const d = parse(x); return d ? iso(d) : ''; } };
+  g.uiDate = { parse, daysFrom, day, long, month, range, label, rel, ago, when, time, today, addDays, iso: (x) => { const d = parse(x); return d ? iso(d) : ''; } };
 })(typeof window !== 'undefined' ? window : globalThis);

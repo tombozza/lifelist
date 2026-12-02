@@ -58,6 +58,7 @@ declare global {
     daysFrom(x: DateLike, now?: DateLike): number | null;
     day(x: DateLike, o?: { weekday?: boolean; year?: boolean }, now?: DateLike): string;
     long(x: DateLike): string;
+    month(x: DateLike, o?: { year?: boolean }, now?: DateLike): string;
     range(a: DateLike, b?: DateLike | null, now?: DateLike): string;
     label(x: DateLike, now?: DateLike): string;
     rel(x: DateLike, now?: DateLike): string;

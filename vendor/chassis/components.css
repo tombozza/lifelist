@@ -521,7 +521,10 @@ progress.ui-progress.bad { color: var(--danger); }
 }
 .ui-tabbar > * > :first-child { font-size: var(--icon-lg, 24px); line-height: 1; }
 .ui-tabbar > * > svg:first-child { inline-size: var(--icon-lg, 24px); block-size: var(--icon-lg, 24px); }
-.ui-tabbar > [aria-current] { color: var(--accent); }
+/* The current tab: its icon in the app's colour and its words in the text colour, as in .ui-tabs and .ui-rail. Its words
+   used to be in the app's colour too, and a deep one can't carry small words in Dark: App Hub's blue was 3.6:1 (A2; 2 Dec 2026). */
+.ui-tabbar > [aria-current] { color: var(--text); }
+.ui-tabbar > [aria-current] > :first-child { color: var(--accent); }
 .ui-tabbar > * { position: relative; }
 .ui-tabbar .ui-count { inset-inline-end: calc(50% - 22px); top: 0; }
 
@@ -561,6 +564,13 @@ progress.ui-progress.bad { color: var(--danger); }
   .ui-sheet.page { inline-size: 100%; block-size: 100dvh; max-block-size: 100dvh; block-size: var(--vvh, 100dvh); max-block-size: var(--vvh, 100dvh); margin: 0; border-radius: 0; box-shadow: none; }
   .ui-sheet.page > header { padding-top: max(var(--sp-4), env(safe-area-inset-top)); }
 }
+/* .big: a big piece of work on a big screen (a grid of pictures, a list beside what's picked in it), up to 1200px wide
+   and nearly the window's height; on a phone it's a normal sheet. .full fills the whole window on every screen, with
+   square corners and its body taking the room under the header (a picture viewer). (Shoebox's pop-ups, 1 Dec 2026) */
+@media (min-width: 561px) { .ui-sheet.big { inline-size: min(1200px, 100% - 32px); max-block-size: 92dvh; } }
+.ui-sheet.full { inline-size: 100%; max-inline-size: 100%; block-size: 100dvh; max-block-size: 100dvh; block-size: var(--vvh, 100dvh); max-block-size: var(--vvh, 100dvh); margin: 0; border-radius: 0; box-shadow: none; }
+.ui-sheet.full > header { padding-top: max(var(--sp-4), env(safe-area-inset-top)); }
+.ui-sheet.full > .body { flex: 1 1 auto; min-block-size: 0; }
 
 /* ── Picker sheet ────────────────────────────────────────────────────────────── */
 /* Pick one of the person's own things (a spot, a category, a person, a place), or add a new one
