@@ -161,6 +161,7 @@ function defaultState() {
         tagsUpdatedAt: 0,
         smartNotes: [],
         smartNotesUpdatedAt: 0,
+        workLog: [],
     };
 }
 
@@ -290,6 +291,7 @@ function loadState() {
             if (!p.tagsUpdatedAt) p.tagsUpdatedAt = 0;
             if (!Array.isArray(p.smartNotes)) p.smartNotes = [];
             if (!p.smartNotesUpdatedAt) p.smartNotesUpdatedAt = 0;
+            if (!Array.isArray(p.workLog)) p.workLog = [];
             migrateColumns(p.tasks);
             // One entry per archived task (see compactArchive). In memory only:
             // the next save persists it, the next merge pushes it.
@@ -1045,7 +1047,7 @@ function savedNoteOpen() {
 function syncQuickAddVisibility() {
     // A saved note has its own add box (it files the item into the note), so the
     // app-wide one would be a second, identical box (Tom: yes, 30 Nov 2026)
-    document.getElementById('quick-add').style.display = currentView === 'admin' || savedNoteOpen() ? 'none' : '';
+    document.getElementById('quick-add').style.display = currentView === 'admin' || savedNoteOpen() || workLogOpen() ? 'none' : '';
     // + adds a task, which means nothing on Admin, and there it sat on top of
     // the tag boxes' Add buttons
     document.getElementById('fab').hidden = currentView === 'admin';
@@ -1464,10 +1466,12 @@ function notesTasks() {
 function renderNotes() {
     const y = window.scrollY;
     renderNoteBar();
-    const parked = noteSel === 'parked' || (noteSel !== 'new' && !getSmartNote(noteSel) && !noteDraft);
+    const worklog = !noteDraft && noteSel === 'worklog';
+    const parked = !worklog && (noteSel === 'parked' || (noteSel !== 'new' && !getSmartNote(noteSel) && !noteDraft));
     const tf = document.getElementById('notes-tag-filter');
     tf.style.display = parked && !noteDraft ? '' : 'none';
     if (noteDraft) renderNoteBuilder();
+    else if (worklog) renderWorkLog();
     else if (!parked) renderSmartNote(getSmartNote(noteSel));
     else renderParkedNotes();
     syncQuickAddVisibility();
@@ -1525,6 +1529,253 @@ function renderParkedNotes() {
         grouped[tid]
             .sort((a,b) => (a.title||'').localeCompare(b.title||''))
             .forEach(t => box.appendChild(createListItem(t)));
+    });
+}
+
+// ---- Work log (2 Dec 2026) ----
+// Tom: notes on his work briefs while he's on the stand-up call. Each entry is
+// a brief tag from his brief log spreadsheet (D184, R12…), an optional status
+// change (the spreadsheet's own status list) and a note. Notes only: nothing
+// goes back to the spreadsheet. Lives in Notes › Work log.
+//
+// state.workLog = [{ id, tag, status, note, at, updatedAt, deleted? }]
+// Synced as a union per entry, newest updatedAt wins, so there's no wholesale
+// stamp to guard. A delete keeps the entry with deleted:true (an Undo is a newer
+// edit that clears it), so a device that still has it can't bring it back.
+// Brief tags and any extra statuses come from the entries themselves, so adding
+// one is just using it.
+
+// >>> worklog-core
+const WORK_STATUSES = ['Future', 'Committed', 'To Triage', 'Brief Rewrite', 'Steering', 'Backlog', 'Paused',
+    'Triaged', 'In Progress', 'Active', 'Designs Done', 'Complete', 'Cancelled', 'Replaced', 'Rejected'];
+
+function mergeWorkLog(a, b) {
+    const m = new Map();
+    [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].forEach(e => {
+        if (!e || !e.id) return;
+        const have = m.get(e.id);
+        if (!have || (e.updatedAt || 0) > (have.updatedAt || 0)) m.set(e.id, e);
+    });
+    return [...m.values()];
+}
+// Does `mine` hold anything `theirs` lacks or has older? (decides a push back)
+function workLogAhead(mine, theirs) {
+    const t = new Map((theirs || []).map(e => [e && e.id, e]));
+    return (mine || []).some(e => { const r = t.get(e.id); return !r || (e.updatedAt || 0) > (r.updatedAt || 0); });
+}
+function workLogEntries(log) {
+    return (log || []).filter(e => e && !e.deleted).sort((x, y) => (y.at || 0) - (x.at || 0));
+}
+function normTag(s) { return String(s || '').trim().replace(/\s+/g, ' ').toUpperCase(); }
+// Brief tags used before, the most recent first
+function workLogTags(log) {
+    const seen = new Map();
+    workLogEntries(log).forEach(e => { if (e.tag && !seen.has(e.tag)) seen.set(e.tag, e.at || 0); });
+    return [...seen.keys()];
+}
+// The spreadsheet's statuses, then any Tom has added himself
+function workLogStatuses(log) {
+    const out = [...WORK_STATUSES];
+    workLogEntries(log).forEach(e => { if (e.status && !out.some(s => s.toLowerCase() === e.status.toLowerCase())) out.push(e.status); });
+    return out;
+}
+// <<< worklog-core
+
+function addWorkEntry({ tag, status, note }) {
+    const now = Date.now();
+    if (!Array.isArray(state.workLog)) state.workLog = [];
+    const e = { id: 'wl-' + genId(), tag: normTag(tag), status: status || '', note: (note || '').trim(), at: now, updatedAt: now };
+    state.workLog.push(e);
+    saveState();
+    return e;
+}
+function updateWorkEntry(id, patch) {
+    const e = (state.workLog || []).find(x => x.id === id);
+    if (!e) return;
+    Object.assign(e, patch, { updatedAt: Date.now() });
+    if ('tag' in patch) e.tag = normTag(patch.tag);
+    saveState();
+}
+function deleteWorkEntry(id) {
+    const e = (state.workLog || []).find(x => x.id === id);
+    if (!e) return;
+    updateWorkEntry(id, { deleted: true });
+    renderNotes();
+    showToast('Deleted note' + (e.tag ? ' on ' + e.tag : ''), { undo: () => { updateWorkEntry(id, { deleted: false }); renderNotes(); } });
+}
+
+function workLogOpen() { return currentView === 'notes' && !noteDraft && noteSel === 'worklog'; }
+
+async function pickWorkTag(current) {
+    const r = await uiPick({
+        title: 'Brief', label: 'Find or add a brief',
+        items: workLogTags(state.workLog).map(t => ({ id: t, name: t })),
+        current,
+        extras: [{ id: '', name: 'No brief' }],
+        add: async name => normTag(name),
+    });
+    return r ? r.id : null;
+}
+async function pickWorkStatus(current) {
+    const r = await uiPick({
+        title: 'Status change', label: 'Find or add a status',
+        items: workLogStatuses(state.workLog).map(s => ({ id: s, name: s })),
+        current,
+        extras: [{ id: '', name: 'No change' }],
+        add: async name => name.trim().replace(/\s+/g, ' '),
+    });
+    return r ? r.id : null;
+}
+// A pick field (looks like a text box, shows the choice); the value sits on data-v
+function setPickField(btn, value, none) {
+    btn.dataset.v = value || '';
+    btn.innerHTML = value ? '<span></span>' : '<span class="none"></span>';
+    btn.firstChild.textContent = value || none;
+}
+
+let workLogQuery = '';
+function renderWorkLog() {
+    const container = document.getElementById('notes-content');
+    // The add box keeps what's half typed across a redraw (a sync landing mid-note)
+    const old = container.querySelector('.worklog-add');
+    const draft = old ? { tag: old.querySelector('[data-f="tag"]').dataset.v, status: old.querySelector('[data-f="status"]').dataset.v, note: old.querySelector('[data-f="note"]').value, focus: old.contains(document.activeElement) ? document.activeElement.dataset.f : '' } : null;
+    container.innerHTML = '';
+
+    const form = document.createElement('form');
+    form.className = 'ui-card worklog-add';
+    form.innerHTML = `
+        <div class="worklog-picks">
+            <div class="ui-field"><span id="wl-tag-l">Brief</span><button type="button" class="ui-input ui-pickfield" data-f="tag" aria-labelledby="wl-tag-l"></button></div>
+            <div class="ui-field"><span id="wl-status-l">Status change</span><button type="button" class="ui-input ui-pickfield" data-f="status" aria-labelledby="wl-status-l"></button></div>
+        </div>
+        <label class="ui-field"><span>Note</span><textarea class="ui-input" data-f="note" rows="2"></textarea></label>
+        <div class="ui-actions"><span class="ui-spacer"></span><button type="submit" class="ui-btn primary">Add note</button></div>`;
+    const tagBtn = form.querySelector('[data-f="tag"]');
+    const stBtn = form.querySelector('[data-f="status"]');
+    const noteBox = form.querySelector('[data-f="note"]');
+    setPickField(tagBtn, draft ? draft.tag : '', 'No brief');
+    setPickField(stBtn, draft ? draft.status : '', 'No change');
+    if (draft) noteBox.value = draft.note;
+    tagBtn.addEventListener('click', async () => {
+        const v = await pickWorkTag(tagBtn.dataset.v);
+        if (v !== null) setPickField(tagBtn, v, 'No brief');
+        (v !== null ? stBtn : tagBtn).focus({ preventScroll: true });
+    });
+    stBtn.addEventListener('click', async () => {
+        const v = await pickWorkStatus(stBtn.dataset.v);
+        if (v !== null) setPickField(stBtn, v, 'No change');
+        (v !== null ? noteBox : stBtn).focus({ preventScroll: true });
+    });
+    // Enter adds (Shift-Enter for a new line), as in every add box
+    noteBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+    form.addEventListener('submit', e => {
+        e.preventDefault();
+        const tag = tagBtn.dataset.v, status = stBtn.dataset.v, note = noteBox.value.trim();
+        if (!note && !status) { noteBox.focus({ preventScroll: true }); return; }
+        addWorkEntry({ tag, status, note });
+        setPickField(tagBtn, '', 'No brief');
+        setPickField(stBtn, '', 'No change');
+        noteBox.value = '';
+        renderWorkLogList();
+        tagBtn.focus({ preventScroll: true });
+    });
+    container.appendChild(form);
+
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'ui-input worklog-search';
+    search.setAttribute('aria-label', 'Search');
+    search.placeholder = 'Search';
+    search.value = workLogQuery;
+    search.addEventListener('input', () => { workLogQuery = search.value; renderWorkLogList(); });
+    container.appendChild(search);
+
+    const list = document.createElement('div');
+    list.className = 'ui-stack worklog-list';
+    container.appendChild(list);
+    renderWorkLogList();
+    search.hidden = !workLogEntries(state.workLog).length;
+
+    if (draft && draft.focus) { const f = form.querySelector(`[data-f="${draft.focus}"]`); if (f) f.focus({ preventScroll: true }); }
+}
+
+function renderWorkLogList() {
+    const list = document.querySelector('#notes-content .worklog-list');
+    if (!list) return;
+    const search = document.querySelector('#notes-content .worklog-search');
+    list.innerHTML = '';
+    const all = workLogEntries(state.workLog);
+    if (search) search.hidden = !all.length;
+    if (!all.length) { list.appendChild(emptyState('No notes yet')); return; }
+    const q = workLogQuery.trim();
+    const rows = q ? uiFuzzy.find(all, q, e => [e.tag, e.status, e.note]) : all;
+    if (!rows.length) { list.appendChild(emptyState('No matches')); return; }
+    const days = new Map();
+    rows.forEach(e => { const d = toDateStr(new Date(e.at)); (days.get(d) || days.set(d, []).get(d)).push(e); });
+    days.forEach((entries, d) => {
+        const group = document.createElement('div');
+        groupLabel(group, uiDate.label(d));
+        const box = listBox(group);
+        entries.forEach(e => box.appendChild(workLogRow(e)));
+        list.appendChild(group);
+    });
+}
+
+function workLogRow(e) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'ui-row worklog-row';
+    row.innerHTML = `<span class="main"><span class="worklog-top"></span><span class="worklog-note"></span></span><span class="worklog-time"></span>`;
+    const top = row.querySelector('.worklog-top');
+    if (e.tag) { const t = document.createElement('strong'); t.textContent = e.tag; top.appendChild(t); }
+    if (e.status) { const b = document.createElement('span'); b.className = 'ui-badge'; b.textContent = e.status; top.appendChild(b); }
+    if (!top.childNodes.length) top.remove();
+    const note = row.querySelector('.worklog-note');
+    if (e.note) note.textContent = e.note; else note.remove();
+    row.querySelector('.worklog-time').textContent = uiDate.time(e.at);
+    row.setAttribute('aria-label', [e.tag, e.status, e.note].filter(Boolean).join(', ') + ', ' + uiDate.time(e.at));
+    row.addEventListener('click', () => openWorkEntry(e.id));
+    return row;
+}
+
+let workEditId = null;
+function openWorkEntry(id) {
+    const e = (state.workLog || []).find(x => x.id === id);
+    if (!e) return;
+    workEditId = id;
+    const tagBtn = document.getElementById('wl-edit-tag'), stBtn = document.getElementById('wl-edit-status');
+    setPickField(tagBtn, e.tag, 'No brief');
+    setPickField(stBtn, e.status, 'No change');
+    document.getElementById('wl-edit-tag-v').value = e.tag || '';
+    document.getElementById('wl-edit-status-v').value = e.status || '';
+    document.getElementById('wl-edit-note').value = e.note || '';
+    openSheet('worklog-modal');
+}
+function setupWorkLogSheet() {
+    const tagBtn = document.getElementById('wl-edit-tag'), stBtn = document.getElementById('wl-edit-status');
+    tagBtn.addEventListener('click', async () => {
+        const v = await pickWorkTag(tagBtn.dataset.v);
+        if (v !== null) { setPickField(tagBtn, v, 'No brief'); document.getElementById('wl-edit-tag-v').value = v; }
+    });
+    stBtn.addEventListener('click', async () => {
+        const v = await pickWorkStatus(stBtn.dataset.v);
+        if (v !== null) { setPickField(stBtn, v, 'No change'); document.getElementById('wl-edit-status-v').value = v; }
+    });
+    const d = document.getElementById('worklog-modal');
+    // ✕ and the backdrop close it; with changes the shared guard (data-guard) asks first
+    d.querySelector('[data-close]').addEventListener('click', () => closeSheet('worklog-modal'));
+    d.addEventListener('click', e => { if (e.target === d) closeSheet('worklog-modal'); });
+    const close = () => { uiGuardClose(d).done(); closeSheet('worklog-modal'); };
+    document.getElementById('wl-edit-save').addEventListener('click', () => {
+        if (!workEditId) return;
+        updateWorkEntry(workEditId, { tag: tagBtn.dataset.v, status: stBtn.dataset.v, note: document.getElementById('wl-edit-note').value.trim() });
+        close();
+        renderNotes();
+    });
+    document.getElementById('wl-edit-delete').addEventListener('click', () => {
+        const id = workEditId;
+        close();
+        if (id) deleteWorkEntry(id);
     });
 }
 
@@ -1596,8 +1847,9 @@ function renderNoteBar() {
         });
         bar.appendChild(b);
     };
-    const onParked = !noteDraft && (noteSel === 'parked' || !getSmartNote(noteSel));
+    const onParked = !noteDraft && noteSel !== 'worklog' && (noteSel === 'parked' || !getSmartNote(noteSel));
     pill('Parked', 'parked', onParked);
+    pill('Work log', 'worklog', !noteDraft && noteSel === 'worklog');
     (state.smartNotes || []).forEach(n => pill(n.name, n.id, !noteDraft && noteSel === n.id || (noteDraft && noteDraft.id === n.id)));
     const add = document.createElement('button');
     add.type = 'button';
@@ -5521,6 +5773,7 @@ function init() {
     // Filters
     document.getElementById('list-search').addEventListener('input', e => { currentFilters.search = e.target.value; renderLists(); });
     setupListFilters();
+    setupWorkLogSheet();
 
     // Bulk select
     document.getElementById('bulk-select-btn').addEventListener('click', () => {
@@ -6141,7 +6394,7 @@ saveState = function() {
 };
 
 function syncPayload() {
-    return { tasks: state.tasks, themes: state.themes, archive: state.archive, completionLog: state.completionLog, deletedIds: state.deletedIds, themesUpdatedAt: state.themesUpdatedAt, tagCategories: state.tagCategories, tagsUpdatedAt: state.tagsUpdatedAt, smartNotes: state.smartNotes, smartNotesUpdatedAt: state.smartNotesUpdatedAt, bin: state.bin || [] };
+    return { tasks: state.tasks, themes: state.themes, archive: state.archive, completionLog: state.completionLog, deletedIds: state.deletedIds, themesUpdatedAt: state.themesUpdatedAt, tagCategories: state.tagCategories, tagsUpdatedAt: state.tagsUpdatedAt, smartNotes: state.smartNotes, smartNotesUpdatedAt: state.smartNotesUpdatedAt, bin: state.bin || [], workLog: state.workLog || [] };
 }
 
 let conflictRetries = 0;
@@ -6298,6 +6551,9 @@ async function pullFromCloud() {
         if ((state.themesUpdatedAt||0) > (d.themesUpdatedAt||0)) localContrib = true;
         if ((state.tagsUpdatedAt||0) > (d.tagsUpdatedAt||0)) localContrib = true;
         if ((state.smartNotesUpdatedAt||0) > (d.smartNotesUpdatedAt||0)) localContrib = true;
+        // --- Work log: a union per entry, newest edit wins ---
+        if (workLogAhead(state.workLog, d.workLog)) localContrib = true;
+        state.workLog = mergeWorkLog(state.workLog, d.workLog);
 
         // --- Merge tasks: newest updatedAt wins per task ---
         const merged = new Map();

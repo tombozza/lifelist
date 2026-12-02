@@ -163,6 +163,16 @@ Black Friday; Shop but not Black Friday; tag Mum.
   (`remote newer || !local stamp`); only real edits stamp it.
 - The selected note is per-device (`localStorage lk-note-sel`).
 
+### Work log
+
+Tom (2 Dec 2026): notes on his work briefs during stand-up, notes only (nothing goes to the
+Excel brief log). Notes › Work log (`noteSel === 'worklog'`, `renderWorkLog`). `state.workLog`
+is `[{id, tag, status, note, at, updatedAt, deleted?}]`, merged as a **union per entry id,
+newest `updatedAt` wins** (`mergeWorkLog`, `workLogAhead`, between the `worklog-core` markers).
+A delete sets `deleted:true` and Undo clears it, so there is no wholesale stamp to guard and no
+tombstone. Brief tags and extra statuses are derived from the entries (`workLogTags`,
+`workLogStatuses`); `WORK_STATUSES` is the brief log's own status list.
+
 ## Priority
 
 Five levels in `PRIORITY_LEVELS` / `PRIORITY_ORDER`: urgent, high, medium, low,

@@ -392,3 +392,11 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) calc(var(--tap) * 2 + var
 
 /* Draw-a-pattern on the lock screen (25 Nov 2026): the grid and Forgot pattern? sit centred. */
 .gate-pattern { align-items: center; text-align: center; }
+
+/* Work log (Notes › Work log, 2 Dec 2026): brief, status change and note */
+.worklog-add { display: grid; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.worklog-picks { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.worklog-search { margin-bottom: var(--sp-3); }
+.worklog-row .worklog-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.worklog-row .main > .worklog-note { font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
+.worklog-row .worklog-time { flex: none; align-self: start; font-size: var(--text-sm); color: var(--text-2); }

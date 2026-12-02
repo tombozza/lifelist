@@ -282,6 +282,20 @@
       related: ['park', 'tags'],
     },
     {
+      id: 'work-log', group: 'sort', title: 'Note brief updates during stand-up',
+      words: 'work log stand up standup brief tag status change note meeting call d184',
+      where: 'Notes › Work log', go: NOTES,
+      steps: [
+        'Open Notes and tap Work log.',
+        'Tap Brief and pick the brief’s tag, or type a new one (like D184) and tap Add.',
+        'If its status changed, tap Status change and pick the new one. Leave it on No change otherwise.',
+        'Type the note and press Enter (Shift-Enter for a new line), or tap Add note.',
+        'The boxes clear for the next brief. Tap a note in the list to change or delete it.',
+      ],
+      done: 'Each note sits under its day, newest first, with its brief and status. Search finds a brief’s notes.',
+      related: ['saved-note'],
+    },
+    {
       id: 'park', group: 'sort', title: 'Park something that isn’t a priority',
       words: 'park notes someday maybe idea not priority later clutter',
       where: 'A task’s ⋯ menu', go: NOTES,

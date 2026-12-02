@@ -406,6 +406,24 @@
     </footer>
 </dialog>
 
+<!-- ============ WORK LOG ENTRY ============ -->
+<dialog id="worklog-modal" class="ui-sheet" aria-labelledby="worklog-title" data-guard>
+    <header>
+        <h2 id="worklog-title">Edit note</h2>
+        <button class="ui-btn quiet icon small" data-close aria-label="Close"><svg class="ui-icon" aria-hidden="true"><use href="vendor/chassis/icons.svg#x"/></svg></button>
+    </header>
+    <div class="body">
+        <div class="ui-field"><span id="wl-edit-tag-l">Brief</span><button type="button" class="ui-input ui-pickfield" id="wl-edit-tag" aria-labelledby="wl-edit-tag-l"></button><input type="hidden" id="wl-edit-tag-v"></div>
+        <div class="ui-field"><span id="wl-edit-status-l">Status change</span><button type="button" class="ui-input ui-pickfield" id="wl-edit-status" aria-labelledby="wl-edit-status-l"></button><input type="hidden" id="wl-edit-status-v"></div>
+        <label class="ui-field"><span>Note</span><textarea id="wl-edit-note" class="ui-input" rows="4"></textarea></label>
+    </div>
+    <footer class="ui-actions">
+        <button class="ui-btn danger" id="wl-edit-delete">Delete</button>
+        <span class="ui-spacer"></span>
+        <button class="ui-btn primary" id="wl-edit-save">Save</button>
+    </footer>
+</dialog>
+
 <!-- ============ TAG CATEGORY MODAL ============ -->
 <dialog id="tagcat-modal" class="ui-sheet" aria-labelledby="tagcat-title">
     <header>
