@@ -1,9 +1,10 @@
 /* COPY of sites/_shared/safety/save-queue.d.ts — edit the source there and run node _shared/sync.mjs */
-export interface SaveQueueState { waiting: number; sending: boolean; failing: boolean; lastError: string }
+export interface SaveQueueState { waiting: number; sending: boolean; failing: boolean; offline: boolean; lastError: string }
 export interface SaveQueue<Op = any> {
   push(op: Op & { key?: string | number }): void;
   flush(): Promise<void>;
   pending(): boolean;
+  drop(key: string | number): boolean;
   waiting(): Op[];
   state(): SaveQueueState;
   subscribe(f: (s: SaveQueueState) => void): () => void;

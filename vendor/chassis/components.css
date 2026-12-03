@@ -501,7 +501,8 @@ progress.ui-progress.bad { color: var(--danger); }
    phone the "Not saved yet" words go and the Retry button (named "Not saved yet: retry") carries the warning (Content Hub, 29 Nov 2026). */
 .ui-savestatus { flex-wrap: nowrap; flex: none; }
 @media (max-width: 560px) {
-  .ui-savestatus > .ui-badge { display: none; }
+  .ui-savestatus > .ui-badge:not(.sq-offline) { display: none; }   /* Retry stays and says it; Offline has no button, so its badge stays, short (3 Dec 2026) */
+  .ui-savestatus .sq-long { display: none; }
   .ui-savestatus > [data-sq-retry] { color: var(--warning-text, var(--warning)); border-color: currentColor; }
 }
 

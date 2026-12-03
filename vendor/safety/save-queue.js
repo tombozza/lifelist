@@ -12,6 +12,11 @@
 //   q.push({ url: '/api/places/12', method: 'PATCH', body: { done: 1 }, key: 'place:12' });  // key: a newer op replaces a waiting one
 //   document.querySelector('.ui-bar').append(saveStatus(q));   // nothing while saved; "Saving…"; "Not saved yet · Retry"
 //   q.pending()  // true while anything is waiting: don't let the server's copy replace local edits then
+//   q.drop(key)  // take back a waiting op that hasn't been sent (Undo of a change made offline); true if it was waiting
+//
+// No signal (2 Dec 2026): a send that fails without the server answering (no status) is "offline": state().offline is
+// true and saveStatus says a quiet amber "Offline" with how many changes wait, never a red failure. They go by
+// themselves when the signal is back. Pair with offline.js and sw-offline.js (README, "Offline").
 //
 // Ops are sent one at a time, in order. A failure stops the queue and retries after 2s, 5s, 15s, 30s, 60s…
 // and whenever the device comes back online or the app is opened again. A 4xx other than 401/403/408/429
@@ -25,10 +30,10 @@ export function createSaveQueue({ name, send, onChange, onDrop, storage }) {
   const KEY = `sq:${name}`;
   const load = () => { try { return JSON.parse(store?.getItem(KEY) ?? '[]'); } catch { return []; } };
   let ops = load();
-  let sending = false, failing = false, lastError = '', timer = null, tries = 0;
+  let sending = false, failing = false, offline = false, lastError = '', timer = null, tries = 0;
   const listeners = new Set(onChange ? [onChange] : []);
   const save = () => { try { store?.setItem(KEY, JSON.stringify(ops)); } catch { /* full or blocked: kept in memory */ } };
-  const state = () => ({ waiting: ops.length, sending, failing, lastError });
+  const state = () => ({ waiting: ops.length, sending, failing, offline, lastError });
   const emit = () => { for (const f of listeners) { try { f(state()); } catch { /* a listener's problem */ } } };
 
   async function flush() {
@@ -39,7 +44,7 @@ export function createSaveQueue({ name, send, onChange, onDrop, storage }) {
       const op = ops[0];
       try {
         await send(op.op);
-        ops = ops.filter((x) => x !== op); save(); failing = false; lastError = ''; tries = 0;
+        ops = ops.filter((x) => x !== op); save(); failing = false; offline = false; lastError = ''; tries = 0;
       } catch (e) {
         const s = Number(e?.status);
         if (s >= 400 && s < 500 && ![401, 403, 408, 429].includes(s)) {
@@ -48,7 +53,8 @@ export function createSaveQueue({ name, send, onChange, onDrop, storage }) {
           continue;
         }
         failing = true;
-        lastError = s === 401 || s === 403 ? 'Locked: unlock the app to save' : 'Not saved yet';
+        offline = !(s > 0);
+        lastError = s === 401 || s === 403 ? 'Locked: unlock the app to save' : offline ? 'Offline' : 'Not saved yet';
         timer = setTimeout(flush, WAITS[Math.min(tries, WAITS.length - 1)]);
         tries++;
         break;
@@ -73,6 +79,12 @@ export function createSaveQueue({ name, send, onChange, onDrop, storage }) {
     },
     flush: () => { tries = 0; return flush(); },
     pending: () => ops.length > 0,
+    drop(key) {
+      const i = ops.findIndex((x, n) => x.op.key === key && !(sending && n === 0));
+      if (i < 0) return false;
+      ops = ops.filter((_, n) => n !== i); save(); emit();
+      return true;
+    },
     waiting: () => ops.map((x) => x.op),
     state,
     subscribe(f) { listeners.add(f); f(state()); return () => listeners.delete(f); },
@@ -89,6 +101,7 @@ export function saveStatus(queue) {
   let shown = '';
   queue.subscribe((s) => {
     const html = !s.waiting ? ''
+      : s.failing && s.offline ? `<span class="ui-badge warn sq-offline" title="Offline: saved on this device, sends when you’re back online.">Offline · ${s.waiting}<span class="sq-long"> to send</span></span>`
       : s.failing ? `<span class="ui-badge warn">${s.lastError || 'Not saved yet'}</span><button type="button" class="ui-btn small" data-sq-retry aria-label="${s.lastError || 'Not saved yet'}: retry">Retry</button>`
       : '<span class="ui-hint">Saving…</span>';
     if (html !== shown) { el.innerHTML = html; shown = html; }
