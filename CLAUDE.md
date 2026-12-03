@@ -218,6 +218,20 @@ newer work from other devices. Two rules that follow:
   copy beat real ticks made elsewhere. Every device works these out itself.
 - Requests without the header are refused with 409 (an older cached app: it reloads to the new one by itself), except the `-inbox` row. Old copies saved stale data twice before this (20 and 21 Nov 2026).
 
+## Offline (2 Dec 2026)
+
+Every change is saved in `localStorage` first and merged in by the next pull, so the app works with no
+signal by design. Keep it that way:
+
+- **`loadState()` runs at line ~100, before most of the file.** Anything it calls must not read a `const`
+  declared further down (it throws, the catch returns the defaults, and the board opens empty with no
+  signal). The archive compaction runs after the `archive-core` block for that reason. A failed read
+  copies the stored board to `life-kanban-v2-unread` first.
+- No signal is the amber **Offline** badge (`syncState`, the `offline-state` markers), never red;
+  `isNetworkError` decides. Sync requests go through `syncFetch` (gives up after 20s).
+- `sw.js` uses the shared `vendor/safety/sw-offline.js` (`_shared/safety`, piece `offline`).
+- Tests: `tests/offline.test.mjs`. Saved screen: `life-kanban › Offline`.
+
 ## Undo
 
 Ctrl/⌘-Z, plus an **Undo** toast after every completion (phones have no Ctrl-Z).

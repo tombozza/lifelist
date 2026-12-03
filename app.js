@@ -293,9 +293,10 @@ function loadState() {
             if (!p.smartNotesUpdatedAt) p.smartNotesUpdatedAt = 0;
             if (!Array.isArray(p.workLog)) p.workLog = [];
             migrateColumns(p.tasks);
-            // One entry per archived task (see compactArchive). In memory only:
-            // the next save persists it, the next merge pushes it.
-            p.archive = compactArchive(p.archive, p.deletedIds);
+            // One entry per archived task (compactArchive) is done further down, once the
+            // archive constants exist: run here it hit them before they were defined, threw,
+            // and every launch started from an empty board until the cloud pull filled it,
+            // so with no signal the board stayed empty (found 2 Dec 2026).
             // Persist straight away: saveState() can't run yet (it writes the
             // `state` this function is still returning), and an unsaved
             // migration would re-run on every load. The bumped tagsUpdatedAt
@@ -305,7 +306,11 @@ function loadState() {
             }
             return p;
         }
-    } catch(e) {}
+    } catch(e) {
+        // Never let a failed read be saved over: keep the unread copy aside first.
+        console.error('Could not read the saved board:', e);
+        try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) localStorage.setItem(STORAGE_KEY + '-unread', raw); } catch(_) {}
+    }
     return defaultState();
 }
 
@@ -4273,6 +4278,10 @@ function binForget(s, entryId, now) {
 
 // <<< archive-core
 
+// One entry per archived task, on load (see loadState): here, now the constants above exist.
+// In memory only: the next save persists it, the next merge pushes it.
+state.archive = compactArchive(state.archive, state.deletedIds);
+
 // RESTORE FROM A BACKUP (19 Nov 2026, Round 2 of the app review). Import used to
 // replace the whole state with the file, and the next pull merged the cloud's
 // copy straight back over it: every task in an old file has an older updatedAt,
@@ -6212,8 +6221,20 @@ let syncPaused = false;
 let pushTimer = null;
 const _baseSave = saveState;
 
+// No signal makes fetch throw a TypeError ("Failed to fetch", "Load failed" on iPhone); a weak one
+// can hang for minutes, so each sync request gives up after 20s and counts as offline.
+const SYNC_TIMEOUT_MS = 20000;
+function isNetworkError(msg) { return /failed to fetch|load failed|networkerror|network connection|timed out|aborted|offline/i.test(String(msg || '')); }
+function syncFetch(url, opts = {}) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), SYNC_TIMEOUT_MS);
+    return fetch(url, { ...opts, signal: ctl.signal })
+        .catch(e => { throw new Error(e && e.name === 'AbortError' ? 'timed out' : String(e && e.message || e)); })
+        .finally(() => clearTimeout(t));
+}
+
 async function apiGet(code) {
-    const res = await fetch(`/api/sync/${encodeURIComponent(code)}`, { headers: { 'accept': 'application/json' } });
+    const res = await syncFetch(`/api/sync/${encodeURIComponent(code)}`, { headers: { 'accept': 'application/json' } });
     if (res.status === 401) { showPasswordGate(); throw new Error('locked'); }
     if (!res.ok) throw new Error(`GET /api/sync ${res.status}`);
     const body = await res.json();
@@ -6232,7 +6253,7 @@ async function apiPut(code, payload) {
     const headers = { 'content-type': 'application/json' };
     const main = code === SYNC_CODE;
     if (main && cloudVersion !== undefined) headers['x-base-version'] = cloudVersion;
-    const res = await fetch(`/api/sync/${encodeURIComponent(code)}`, {
+    const res = await syncFetch(`/api/sync/${encodeURIComponent(code)}`, {
         method: 'PUT', headers, body: JSON.stringify(payload),
     });
     if (res.status === 401) { showPasswordGate(); throw new Error('locked'); }
@@ -6480,10 +6501,16 @@ function syncState() {
     const big = Math.max(syncStatus.bytes, syncStatus.cloudBytes) > ARCHIVE_WARN_BYTES;
     const since = syncStatus.lastOkAt ? 'Not synced since ' + hhmm(syncStatus.lastOkAt) : 'Not synced yet';
     if (syncStatus.pushError === TOO_FULL) return { kind: 'bad', text: 'Too full to sync', tip: 'Too full to sync: changes stay on this device. Trim the archive in Settings › Archive.' };
-    if (syncStatus.pushError || syncStatus.pullError) {
-        const offline = navigator.onLine === false;
-        return { kind: 'bad', text: offline ? 'Offline' : 'Sync failed', tip: since + (offline ? ': offline' : ': can’t reach the server') + '. Changes stay on this device and sync once it’s back.', detail: syncStatus.pushError || syncStatus.pullError };
+    // >>> offline-state
+    // Offline (2 Dec 2026, Tom wants to add and change things on the train): every change is
+    // already kept on this device and merged in when the signal comes back, so no signal is a
+    // quiet amber "Offline", never a red failure. A server that answers with an error is still red.
+    if (syncStatus.pushError || syncStatus.pullError || navigator.onLine === false) {
+        const offline = navigator.onLine === false || isNetworkError(syncStatus.pushError || syncStatus.pullError);
+        if (offline) return { kind: 'warn', text: 'Offline', tip: 'Offline: changes stay on this device and send when you’re back online.', detail: '' };
+        return { kind: 'bad', text: 'Sync failed', tip: since + ': can’t reach the server. Changes stay on this device and sync once it’s back.', detail: syncStatus.pushError || syncStatus.pullError };
     }
+    // <<< offline-state
     if (!syncStatus.lastOkAt) return { kind: '', text: 'Syncing…', tip: 'Connecting to sync' };
     if (Date.now() - Math.max(syncStatus.lastOkAt, syncStatus.visibleSince) > SYNC_STALE_MS) return { kind: 'warn', text: since, tip: since + '. Tap to sync now.' };
     if (big) return { kind: 'warn', text: formatBytes(Math.max(syncStatus.bytes, syncStatus.cloudBytes)), tip: 'Nearly full' };
@@ -6500,7 +6527,7 @@ function renderSyncStatus() {
     // All well (or still connecting): just a dot. On a phone the bar has no room
     // for words, so it's always a dot there, coloured by state; tap for the detail.
     const narrow = window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
-    const dotOnly = st.kind === 'good' || st.kind === '' || narrow;
+    const dotOnly = st.kind === 'good' || st.kind === '' || (narrow && st.text !== 'Offline');
     badge.className = 'ui-badge' + (st.kind ? ' ' + st.kind : '');
     if (dotOnly) badge.innerHTML = uiIcon('circle', { cls: 'sm' }); else badge.textContent = st.text;
     btn.title = st.tip + (st.detail ? ' (' + st.detail + ')' : '');
@@ -6673,6 +6700,7 @@ let firstSync = Promise.resolve();
     });
     window.addEventListener('focus', () => pullFromCloud());
     window.addEventListener('online', () => pullFromCloud());
+    window.addEventListener('offline', renderSyncStatus);
 })();
 
 // The lock screen's pattern view and the Draw a pattern sheet, for the saved screen checks
