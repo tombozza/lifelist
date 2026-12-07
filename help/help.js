@@ -198,6 +198,7 @@
       where: 'A task’s ⋯ menu', go: LISTS,
       steps: [
         'In Lists, tap the task’s ⋯ › Add to board. It goes into the Backlog.',
+        'A new task made with the + on the Board goes straight onto the board. Untick Add to board to keep it in Lists.',
         'To take a card off, tap its ⋯ › Take off board. It goes back to Lists.',
       ],
       done: 'The board only holds what you’re actually working through.',

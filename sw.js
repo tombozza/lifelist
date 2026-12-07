@@ -2,7 +2,7 @@
 // first; with no signal, or after 4s on a crawling one, the saved copy opens the app. Never caches /api/.
 // Bump CACHE_NAME on every asset change.
 importScripts('./vendor/safety/sw-offline.js');
-const CACHE_NAME = 'life-kanban-v128';
+const CACHE_NAME = 'life-kanban-v129';
 const ASSETS = [
     './',
     './index.html',

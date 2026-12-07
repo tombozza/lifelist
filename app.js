@@ -5572,7 +5572,11 @@ function applyTheme() {
 
 // Switch the main view. Admin has no tab (it opens from Settings), so on
 // Admin no tab is highlighted.
+// Themes, Tags, Archive and Data open from Settings as a page of their own; "‹ Settings"
+// goes back to the page you were on with Settings open again (7 Dec 2026: there was no way back).
+let viewBeforeAdmin = 'today';
 function showView(view) {
+    if (view === 'admin' && currentView !== 'admin') viewBeforeAdmin = currentView;
     currentView = view;
     document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.view === view ? 'true' : 'false'));
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -5600,6 +5604,10 @@ function init() {
     document.querySelectorAll('.tab').forEach(tab => {
         tab.addEventListener('click', () => showView(tab.dataset.view));
     });
+    document.getElementById('admin-back').addEventListener('click', () => {
+        showView(viewBeforeAdmin || 'today');
+        document.getElementById('settings-btn').click();
+    });
     // Admin has no tab of its own any more: it opens from Settings
     document.querySelectorAll('[data-admin-open]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -5621,6 +5629,9 @@ function init() {
 
     // FAB
     document.getElementById('fab').addEventListener('click', () => {
+        // The Board's + puts the new task on the board (7 Dec 2026: it went to Lists, so
+        // it seemed to vanish); Lists and Notes keep it off the board.
+        if (currentView === 'board') { openTaskModal(null); document.getElementById('task-add-to-kanban').checked = true; return; }
         if (currentView !== 'today') return openTaskModal(null);
         openTaskModal(null, 'live');
         modalPlanDay = quickAddPlanTarget();

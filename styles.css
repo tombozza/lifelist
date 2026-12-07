@@ -192,6 +192,7 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) calc(var(--tap) * 2 + var
 }
 
 /* ---- Admin ---- */
+.admin-back { margin-block-end: var(--sp-3); }
 .admin-tabs { max-inline-size:480px; margin-bottom: var(--sp-5); }
 .theme-swatch { width:24px; height:24px; border-radius: var(--r-full); flex-shrink:0; }
 .tag-cat-swatch { width:18px; height:18px; }
@@ -309,7 +310,8 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) calc(var(--tap) * 2 + var
     .board-columns { gap: var(--sp-3); -webkit-overflow-scrolling:touch; scroll-snap-type:x mandatory; }
     .board-col { min-width:85vw; max-width:85vw; scroll-snap-align:start; flex-shrink:0; }
     .list-item-date { display:none; }
-    .list-item-title { max-width:none; flex-shrink:1; min-width:0; }   /* a long title ellipsises instead of widening the page */
+    /* A long title wraps instead of widening the page (7 Dec 2026: it was cut off with …, so the task's name couldn't be read) */
+    .list-item-title { max-width:none; flex-shrink:1; min-width:0; white-space:normal; overflow-wrap:anywhere; }
     /* The status badge goes under the title and tags, so they get the width the badge took
        (at 375px they had 125px and wrapped onto three or four lines; 16 Nov 2026 UI sweep) */
     .list-item { display:grid; grid-template-columns: auto minmax(0, 1fr) auto auto; column-gap: var(--sp-2); row-gap:0; align-items:center; }
