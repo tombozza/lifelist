@@ -3655,13 +3655,10 @@ function renderAdminData(container) {
     restoreBtn.textContent = 'Restore from a backup';
     restoreBtn.addEventListener('click', openRestoreBackup);
 
-    const hint = document.createElement('p');
-    hint.className = 'ui-hint';
-    hint.textContent = "Restoring only adds what isn't here now. Nothing here is changed or deleted.";
-
+    // No hint line here: the restore sheet lists what it would add before anything changes, and Help says
+    // a restore only ever adds (the screen check counted the line as micro-copy, 7 Dec 2026).
     wrap.appendChild(exportBtn);
     wrap.appendChild(restoreBtn);
-    wrap.appendChild(hint);
     container.appendChild(wrap);
 }
 

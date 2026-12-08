@@ -196,7 +196,8 @@ main { margin:0 auto; padding: var(--sp-5) var(--sp-5) calc(var(--tap) * 2 + var
 .admin-tabs { max-inline-size:480px; margin-bottom: var(--sp-5); }
 .theme-swatch { width:24px; height:24px; border-radius: var(--r-full); flex-shrink:0; }
 .tag-cat-swatch { width:18px; height:18px; }
-.theme-row-hidden { opacity:0.55; }
+/* Only the swatch fades: fading the whole row took its sub-theme line to 2.7:1. The Hidden badge says the rest. */
+.theme-row-hidden .theme-swatch { opacity:0.4; }
 .theme-row-recovered { border:1px dashed var(--warning); }
 .tag-admin-recovered { font-style:italic; }
 .tag-cat-add, .note-add, .note-save, .tag-fix-actions { display:flex; gap: var(--sp-2); align-items:center; flex-wrap:wrap; }

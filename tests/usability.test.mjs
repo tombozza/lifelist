@@ -38,3 +38,15 @@ test("the Board's + ticks Add to board", () => {
 test('a long Lists title wraps on a phone', () => {
   assert.match(css, /\.list-item-title \{ max-width:none; flex-shrink:1; min-width:0; white-space:normal;/);
 });
+
+test('the Data page has no hint line under the restore button', () => {
+  const start = src.indexOf("restoreBtn.textContent = 'Restore from a backup'");
+  const body = src.slice(start, src.indexOf('\n}\n', start));
+  assert.doesNotMatch(body, /ui-hint/);
+  assert.doesNotMatch(body, /Restoring only adds/);
+});
+
+test('a hidden theme fades only its swatch, so its sub-themes stay readable', () => {
+  assert.doesNotMatch(css, /\.theme-row-hidden\s*\{[^}]*opacity/);
+  assert.match(css, /\.theme-row-hidden \.theme-swatch\s*\{[^}]*opacity/);
+});
